@@ -139,10 +139,55 @@ document.getElementById('confirmImport').addEventListener('click',()=>{
 });
 document.getElementById('clearSelection').addEventListener('click',()=>{workbookData=null;fileInput.value='';document.getElementById('confirmImport').disabled=true;document.getElementById('fileSummary').style.display='none';document.getElementById('sheetTabs').innerHTML='';document.getElementById('previewWrap').style.display='none';document.getElementById('qualityReport').innerHTML='';setStatus('فایل انتخابی لغو شد.',false)});
 function loadHistory(){
- const req=indexedDB.open('orbitaFleetData',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').getAll();get.onsuccess=()=>{const items=get.result||[],el=document.getElementById('importHistory');if(!items.length){el.className='placeholder';el.textContent='هنوز فایلی ثبت نشده است.';return}el.className='';el.innerHTML=items.sort((a,b)=>b.id-a.id).map(x=>'<div class="history-row"><span><b>'+escapeHtml(x.name)+'</b><br><span class="muted">'+new Date(x.createdAt).toLocaleString('fa-IR')+' · '+x.sheets.length+' شیت</span></span><span><span class="muted">ثبت محلی · '+(x.size/1024/1024).toFixed(2)+' MB</span><br><button class="secondary-btn" type="button" data-inspect="'+x.id+'" style="margin-top:7px">بررسی شیت‌ها و ستون‌ها</button></span></div>').join('')}}
+ const req=indexedDB.open('orbitaFleetData',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').getAll();get.onsuccess=()=>{const items=get.result||[],el=document.getElementById('importHistory');if(!items.length){el.className='placeholder';el.textContent='هنوز فایلی ثبت نشده است.';return}el.className='';el.innerHTML=items.sort((a,b)=>b.id-a.id).map(x=>'<div class="history-row"><span><b>'+escapeHtml(x.name)+'</b><br><span class="muted">'+new Date(x.createdAt).toLocaleString('fa-IR')+' · '+x.sheets.length+' شیت</span></span><span><span class="muted">ثبت محلی · '+(x.size/1024/1024).toFixed(2)+' MB</span><br><button class="secondary-btn" type="button" data-inspect="'+x.id+'" style="margin-top:7px">بررسی شیت‌ها و ستون‌ها</button> <button class="secondary-btn" type="button" data-audit="'+x.id+'" style="margin-top:7px">تحلیل کامل اکسل و تطبیق بلوک‌ها</button></span></div>').join('')}}
 }
 
+async function auditFullWorkbook(item){
+ const panel=document.getElementById('savedStructure');panel.style.display='block';
+ document.getElementById('savedStructureName').textContent=item.name;
+ const body=document.getElementById('savedStructureBody');
+ body.innerHTML='<p class="muted">در حال خواندن تمام ردیف‌های فایل اصلی و بررسی بلوک‌های تکراری...</p>';
+ try{
+  if(!item.fileBlob)throw new Error('نسخه کامل فایل در آرشیو محلی موجود نیست. لطفاً فایل را دوباره در همین مرورگر بارگذاری و ثبت کن.');
+  const wb=XLSX.read(await item.fileBlob.arrayBuffer(),{type:'array',cellDates:true});
+  const norm=s=>String(s??'').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\\u200c\\s_\\-./\\()]/g,'').trim();
+  const keyType=h=>{let n=norm(h);if(n.includes('شمارهخودرو')||n.includes('پلاک')||n.includes('کدخودرو'))return'vehicle';if(n.includes('نامخانوادگی')||n==='راننده')return'driver';if(n.includes('نوعخودرو')||n.includes('مدلخودرو'))return'model';if(n.includes('نوعیدک')||n.includes('تریلر')||n==='یدک')return'trailer';if(n.includes('درآمد')||n.includes('کرایه'))return'income';if(n.includes('کارکرد'))return'work';if(n.includes('میانگین'))return'average';if(n.includes('جمعکل')||n==='جمع')return'total';if(n==='ردیف'||n==='رديف')return'row';return'other'};
+  const reports=[];
+  for(const wsName of wb.SheetNames){
+   const rows=XLSX.utils.sheet_to_json(wb.Sheets[wsName],{header:1,defval:'',raw:false});
+   const hi=detectHeaderRow(rows.slice(0,50)),head=rows[hi]||[];
+   let groups=[],g=[];
+   head.forEach((h,i)=>{if(String(h??'').trim()===''){if(g.length){groups.push(g);g=[]}}else g.push({i,h:String(h).trim(),type:keyType(h)})});
+   if(g.length)groups.push(g);
+   groups=groups.filter(x=>x.some(z=>z.type==='vehicle')&&x.some(z=>['income','work','average','total'].includes(z.type)));
+   const blocks=groups.map((cols,bi)=>{
+    let records=[];
+    for(let ri=hi+1;ri<rows.length;ri++){
+     const row=rows[ri]||[];if(!cols.some(z=>String(row[z.i]??'').trim()))continue;
+     const rec={};cols.forEach(z=>{if(z.type!=='other')rec[z.type]=String(row[z.i]??'').trim()});
+     if(!rec.vehicle&&!rec.driver)continue;
+     rec._row=ri+1;rec._key=norm(rec.vehicle)+'|'+norm(rec.driver);records.push(rec);
+    }
+    return {index:bi+1,columns:cols,records};
+   });
+   const overlap=[];
+   for(let a=0;a<blocks.length;a++)for(let b=a+1;b<blocks.length;b++){
+    const map=new Map(blocks[a].records.map(r=>[r._key,r]));
+    let same=0,conflict=0,unique=0;
+    blocks[b].records.forEach(r=>{const x=map.get(r._key);if(!x){unique++;return}const fields=['model','trailer','income','work','average','total'];if(fields.every(k=>norm(x[k])===norm(r[k])))same++;else conflict++});
+    overlap.push({a:a+1,b:b+1,same,conflict,unique});
+   }
+   const counts=new Map();blocks.forEach(bl=>bl.records.forEach(r=>{if(r._key!=='|')counts.set(r._key,(counts.get(r._key)||0)+1)}));
+   reports.push({name:wsName,header:hi+1,blocks,overlap,duplicateKeys:[...counts.values()].filter(n=>n>1).length,rows:rows.length});
+  }
+  let html='<div class="notice">تحلیل روی فایل اصلی و تمام ردیف‌های قابل‌خواندن انجام شد. هیچ رکوردی حذف یا ادغام نهایی نشده است.</div><div class="quality-report"><div class="quality-item">تعداد شیت‌های خوانده‌شده<b>'+reports.length+'</b></div><div class="quality-item">مجموع ردیف‌های اکسل<b>'+reports.reduce((s,r)=>s+r.rows,0).toLocaleString('fa-IR')+'</b></div><div class="quality-item">شیت‌های دارای چند بلوک<b>'+reports.filter(r=>r.blocks.length>1).length+'</b></div></div>';
+  reports.forEach(r=>{html+='<div style="padding:13px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(r.name)+'</b><p class="muted">ردیف عنوان: '+r.header+' · بلوک‌های قابل تحلیل: '+r.blocks.length+' · کلیدهای تکراری خودرو/راننده: '+r.duplicateKeys+'</p>';if(!r.blocks.length)html+='<p class="muted">بلوک قابل اتکا پیدا نشد؛ سربرگ یا ساختار نیازمند بررسی است.</p>';r.blocks.forEach(bl=>{html+='<p>بلوک '+bl.index+': '+bl.records.length.toLocaleString('fa-IR')+' رکورد · ستون‌ها: '+bl.columns.map(z=>escapeHtml(z.h)).join('، ')+'</p>'});r.overlap.forEach(o=>{html+='<p class="muted">مقایسه بلوک '+o.a+' و '+o.b+': '+o.same+' همسان · '+o.conflict+' مورد با کلید یکسان و مقادیر متفاوت · '+o.unique+' مورد بدون همتای مستقیم.</p>'});html+='</div>'});
+  html+='<p class="notice">توجه: تا زمان تأیید ساختار، ادغام قطعی و جمع درآمد انجام نمی‌شود تا از دوباره‌شماری جلوگیری شود.</p>';body.innerHTML=html;
+ }catch(err){body.innerHTML='<div class="notice">تحلیل کامل انجام نشد: '+escapeHtml(err.message||err)+'</div>'}
+}
 document.getElementById('importHistory').addEventListener('click',e=>{
+ const ab=e.target.closest('[data-audit]');
+ if(ab){const id=Number(ab.dataset.audit),rq=indexedDB.open('orbitaFleetData',1);rq.onsuccess=()=>{const db=rq.result,tx=db.transaction('imports','readonly'),g=tx.objectStore('imports').get(id);g.onsuccess=()=>{if(g.result)auditFullWorkbook(g.result)}};return}
  const b=e.target.closest('[data-inspect]');if(!b)return;
  const id=Number(b.dataset.inspect),req=indexedDB.open('orbitaFleetData',1);
  req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').get(id);
