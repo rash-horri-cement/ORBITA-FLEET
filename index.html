@@ -35,6 +35,16 @@ main{padding:26px;max-width:1600px;width:100%;margin:auto}.page-head{display:fle
 .history-row{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:right;padding:12px 4px;border-bottom:1px solid var(--line);font-size:11px}
 .history-row:last-child{border-bottom:0}
 @media(max-width:600px){.import-summary,.quality-report{grid-template-columns:1fr 1fr}.history-row{align-items:flex-start;flex-direction:column}}
+
+<style>
+.analysis-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.analysis-table{overflow:auto;max-height:420px;margin-top:12px}
+.analysis-table table{min-width:620px}
+.analysis-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.analysis-actions button{background:#44454a;color:var(--text);border:1px solid var(--line);padding:9px 13px;border-radius:7px;font:inherit;font-size:11px;cursor:pointer}
+.analysis-actions .primary{background:var(--amber);color:#18202a;border:0}
+@media(max-width:700px){.analysis-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -44,13 +54,13 @@ main{padding:26px;max-width:1600px;width:100%;margin:auto}.page-head{display:fle
 <button class="active" data-view="dashboard"><span>◫</span>داشبورد مدیریت</button><button data-view="vehicles"><span>▰</span>پرونده خودروها</button><button data-view="drivers"><span>♙</span>پرونده رانندگان</button><button data-view="income"><span>▥</span>درآمد و بهره‌وری</button><button data-view="stops"><span>◷</span>مدیریت توقفات</button><button data-view="maintenance"><span>⚙</span>تعمیرات و نگهداری</button><button data-view="allocation"><span>⇄</span>تحلیل تخصیص رانندگان</button><button data-view="imports"><span>⇧</span>ورود اطلاعات و گزارش‌ها</button>
 </nav></aside><main>
 <section id="dashboard" class="view active"><div class="page-head"><div><h1>داشبورد مدیریت ناوگان</h1><p>نمای کلی عملکرد خودروها، رانندگان و وضعیت عملیاتی</p></div><button class="btn" onclick="showView('imports')">＋ ورود فایل اکسل</button></div>
-<div class="notice">این محیط، اسکلت اولیه سامانه است. هنوز اطلاعات واقعی شرکت بارگذاری نشده و هیچ عددی به‌عنوان عملکرد واقعی نمایش داده نمی‌شود.</div>
+<div class="notice" id="dashboardDataNotice">برای نمایش شاخص‌های واقعی، فایل اکسل را در همین مرورگر تحلیل کن. داده‌ها فقط روی همین دستگاه ذخیره می‌شوند.</div><div id="fleetLiveAnalysis"></div>
 <div class="kpis"><div class="kpi"><label>تعداد خودروهای ناوگان</label><strong>—</strong><small>پس از ورود فایل اکسل</small></div><div class="kpi"><label>درآمد دوره ۱۲ ماهه</label><strong>—</strong><small>نیازمند داده درآمد</small></div><div class="kpi"><label>مجموع روزهای توقف</label><strong>—</strong><small>نیازمند تاریخ توقفات</small></div><div class="kpi"><label>آماده‌به‌کاری ناوگان</label><strong>—</strong><small>پس از تکمیل داده‌ها</small></div></div>
 <div class="grid"><div class="panel"><h3>روند درآمد ماهانه</h3><div class="placeholder">نمودار پس از بارگذاری داده‌های ۱۲ ماهه فعال می‌شود.</div></div><div class="panel"><h3>وضعیت عملیاتی خودروها</h3><div class="status-list"><div class="status"><span>● آماده به کار</span><b class="muted">در انتظار داده</b></div><div class="status"><span>● متوقف / تعمیراتی</span><b class="muted">در انتظار داده</b></div><div class="status"><span>● نیازمند بررسی</span><b class="muted">در انتظار داده</b></div></div></div></div>
 <div class="panel table-panel"><div class="table-head"><h3>آخرین رویدادهای ناوگان</h3><span class="muted">سوابق پس از ورود اطلاعات</span></div><div class="placeholder">هنوز رویدادی ثبت نشده است.</div></div></section>
 <section id="vehicles" class="view"><div class="page-head"><div><h1>پرونده خودروها</h1><p>مشخصات، نسل خودرو، سوابق درآمد و توقفات</p></div></div><div class="panel"><h3>کتابخانه خودروهای ناوگان</h3><p class="muted">پس از دریافت اکسل، پرونده مستقل هر خودرو با کد/پلاک، سازنده، مدل، تیپ و سطح نسل تشکیل می‌شود. شماتیک سه‌بعدی اختصاصی مدل‌هایی مانند پیلسان و اکسور نیز به پرونده مربوط متصل خواهد شد.</p><div class="vehicle-gallery"><article class="vehicle-card"><div class="vehicle-art"><img src="assets/pilsan.svg" alt="شماتیک سه‌بعدی کامیون پیلسان"></div><div class="vehicle-info"><h4>پیلسان | Pilsan</h4><p>شماتیک مفهومی اولیه برای نمایش در پرونده خودرو. مدل دقیق، تیپ و مشخصات ظاهری پس از دریافت فهرست ناوگان و عکس خودروها تطبیق داده می‌شود.</p><span class="vehicle-tag">تصویر نمایشی · نیازمند تطبیق با ناوگان</span></div></article><article class="vehicle-card"><div class="vehicle-art"><img src="assets/axor.svg" alt="شماتیک سه‌بعدی کامیون اکسور"></div><div class="vehicle-info"><h4>مرسدس بنز اکسور | Axor</h4><p>شماتیک مفهومی اولیه برای نمایش در پرونده خودرو. سال ساخت، تیپ کابین و مشخصات واقعی پس از دریافت اکسل تأیید می‌شود.</p><span class="vehicle-tag">تصویر نمایشی · نیازمند تطبیق با ناوگان</span></div></article></div></div></section>
 <section id="drivers" class="view"><div class="page-head"><div><h1>پرونده رانندگان</h1><p>عملکرد، درآمد منتسب و سوابق همکاری</p></div></div><div class="panel"><h3>فهرست رانندگان</h3><p class="muted">تحلیل راننده با درنظرگرفتن نوع و نسل خودرو انجام می‌شود تا مقایسه منصفانه و هم‌رده باشد.</p><div class="placeholder">اطلاعات رانندگان پس از ورود فایل نمایش داده می‌شود.</div></div></section>
-<section id="income" class="view"><div class="page-head"><div><h1>تحلیل درآمد و بهره‌وری</h1><p>تحلیل روند ماهانه و مقایسه هم‌رده</p></div></div><div class="panel placeholder">محاسبات پس از بررسی ساختار فایل درآمد و تعریف دقیق شاخص‌ها فعال می‌شود.</div></section>
+<section id="income" class="view"><div class="page-head"><div><h1>تحلیل درآمد و بهره‌وری</h1><p>تحلیل روند ماهانه و مقایسه هم‌رده</p></div></div><div class="panel"><h3>تحلیل درآمد و بهره‌وری</h3><div id="incomeLiveAnalysis" class="placeholder">پس از اجرای تحلیل کامل فایل، روند درآمد و فهرست خودروها اینجا نمایش داده می‌شود.</div></div></section>
 <section id="stops" class="view"><div class="page-head"><div><h1>مدیریت توقفات</h1><p>مدت، علت و اثر توقف بر عملکرد ناوگان</p></div></div><div class="panel placeholder">برای محاسبه دقیق مدت توقف، تاریخ شروع و پایان هر توقف لازم است.</div></section>
 <section id="maintenance" class="view"><div class="page-head"><div><h1>تعمیرات و نگهداری</h1><p>سوابق تعمیراتی و هزینه‌های مرتبط</p></div></div><div class="panel placeholder">سوابق و هزینه تعمیرات در صورت وجود داده، به تفکیک خودرو ثبت خواهد شد.</div></section>
 <section id="allocation" class="view"><div class="page-head"><div><h1>تحلیل تخصیص رانندگان</h1><p>ارزیابی سناریوهای جابه‌جایی بر پایه داده</p></div></div><div class="panel placeholder">پیشنهادها پس از تحلیل هم‌زمان عملکرد راننده، وضعیت خودرو و نوع مأموریت ارائه می‌شود؛ خروجی سامانه حکم قطعی نخواهد بود.</div></section>
@@ -196,6 +206,90 @@ async function auditFullWorkbook(item){
   body.insertBefore(ex,body.children[1]||null);
  }catch(err){body.innerHTML='<div class="notice">تحلیل کامل انجام نشد: '+escapeHtml(err.message||err)+'</div>'}
 }
+
+async function auditFullWorkbook(item){
+ const panel=document.getElementById('savedStructure');panel.style.display='block';
+ document.getElementById('savedStructureName').textContent=item.name;
+ const body=document.getElementById('savedStructureBody');
+ body.innerHTML='<p class="muted">در حال استخراج داده‌ها و محاسبه شاخص‌ها از تمام ردیف‌های فایل...</p>';
+ try{
+  if(!item.fileBlob)throw new Error('نسخه کامل فایل در آرشیو محلی موجود نیست. فایل را دوباره بارگذاری کن.');
+  const wb=XLSX.read(await item.fileBlob.arrayBuffer(),{type:'array',cellDates:true});
+  const norm=s=>String(s??'').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u200c\s_\-./()]/g,'').trim();
+  const number=v=>{let s=String(v??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,،\s]/g,'').replace(/[^\d.-]/g,'');let n=Number(s);return Number.isFinite(n)?n:null};
+  const keyType=h=>{let n=norm(h);if(n.includes('شمارهخودرو')||n.includes('پلاک')||n.includes('کدخودرو'))return'vehicle';if(n.includes('نامخانوادگی')||n==='راننده')return'driver';if(n.includes('نوعخودرو')||n.includes('مدلخودرو')||n.includes('تیپخودرو'))return'model';if(n.includes('نوعیدک')||n.includes('تریلر')||n==='یدک')return'trailer';if(n.includes('درآمد')||n.includes('کرایه'))return'income';if(n.includes('کارکرد'))return'work';if(n.includes('میانگین'))return'average';if(n.includes('جمعکل')||n==='جمع')return'total';if(n==='ردیف'||n==='رديف')return'row';return'other'};
+  const monthNames=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+  const records=[],sheetReports=[];
+  for(const wsName of wb.SheetNames){
+   const rows=XLSX.utils.sheet_to_json(wb.Sheets[wsName],{header:1,defval:'',raw:false});
+   const hi=detectHeaderRow(rows.slice(0,50)),head=rows[hi]||[];
+   let groups=[],g=[];
+   head.forEach((h,i)=>{if(String(h??'').trim()===''){if(g.length){groups.push(g);g=[]}}else g.push({i,h:String(h).trim(),type:keyType(h)})});
+   if(g.length)groups.push(g);
+   groups=groups.filter(x=>x.some(z=>z.type==='vehicle')&&x.some(z=>['income','work','average','total'].includes(z.type)));
+   const blockStats=[];
+   groups.forEach((cols,bi)=>{
+    let count=0,dup=0;const keys=new Set();
+    for(let ri=hi+1;ri<rows.length;ri++){
+     const row=rows[ri]||[];if(!cols.some(z=>String(row[z.i]??'').trim()))continue;
+     const rec={sheet:wsName,block:bi+1,row:ri+1,vehicle:'',driver:'',model:'',trailer:'',income:'',work:'',average:'',total:''};
+     cols.forEach(z=>{if(z.type!=='other'&&z.type!=='row')rec[z.type]=String(row[z.i]??'').trim()});
+     if(!rec.vehicle&&!rec.driver)continue;
+     const k=norm(rec.vehicle)+'|'+norm(rec.driver);if(keys.has(k)&&k!=='|')dup++;keys.add(k);
+     rec.incomeValue=number(rec.income);rec.workValue=number(rec.work);rec.totalValue=number(rec.total);
+     rec.sheetCategory=norm(wsName).includes('میانگین')?'میانگین دوره‌ای':(norm(wsName).includes('6ماهه')||norm(wsName).includes('۶ماهه')?'تجمیعی شش‌ماهه':(norm(wsName).includes('کارکرد')?'کارکرد':'بررسی نام شیت'));
+     const exactMonth=monthNames.find(m=>norm(m)===norm(wsName.replace(/\s*\(\d+\)\s*/g,'')));
+     rec.month=exactMonth||'';
+     rec.isMonthlyIncome=!!exactMonth&&!norm(wsName).includes('کارکرد')&&!norm(wsName).includes('میانگین')&&rec.incomeValue!==null;
+     records.push(rec);count++;
+    }
+    blockStats.push({block:bi+1,count,duplicates:dup,columns:cols.map(z=>z.h)});
+   });
+   sheetReports.push({name:wsName,header:hi+1,blocks:blockStats,rows:rows.length});
+  }
+  const monthly=records.filter(r=>r.isMonthlyIncome);
+  const totalIncome=monthly.reduce((s,r)=>s+(r.incomeValue||0),0);
+  const vehicles=new Map(),drivers=new Map(),monthlyMap=new Map();
+  monthly.forEach(r=>{
+   const vk=norm(r.vehicle),dk=norm(r.driver),key=vk+'|'+dk;
+   if(vk){let x=vehicles.get(vk)||{vehicle:r.vehicle,model:r.model,driver:r.driver,income:0,months:new Set(),rows:0};x.income+=r.incomeValue||0;x.months.add(r.month);x.rows++;if(!x.model&&r.model)x.model=r.model;if(!x.driver&&r.driver)x.driver=r.driver;vehicles.set(vk,x)}
+   if(dk){let x=drivers.get(dk)||{driver:r.driver,vehicle:r.vehicle,model:r.model,income:0,months:new Set(),rows:0};x.income+=r.incomeValue||0;x.months.add(r.month);x.rows++;drivers.set(dk,x)}
+   const mk=r.month;monthlyMap.set(mk,(monthlyMap.get(mk)||0)+(r.incomeValue||0));
+  });
+  const fmt=n=>Number(n||0).toLocaleString('fa-IR');
+  const vehicleRows=[...vehicles.values()].sort((a,b)=>b.income-a.income);
+  const driverRows=[...drivers.values()].sort((a,b)=>b.income-a.income);
+  const monthRows=monthNames.filter(m=>monthlyMap.has(m)).map(m=>({month:m,income:monthlyMap.get(m)}));
+  const duplicateRows=sheetReports.reduce((s,x)=>s+x.blocks.reduce((a,b)=>a+b.duplicates,0),0);
+  const dashboard=document.getElementById('fleetLiveAnalysis');
+  dashboard.innerHTML='<div class="analysis-grid"><div class="kpi"><label>خودروهای دارای درآمد ثبت‌شده</label><strong>'+fmt(vehicles.size)+'</strong><small>شناسه یکتای استخراج‌شده</small></div><div class="kpi"><label>رانندگان دارای درآمد ثبت‌شده</label><strong>'+fmt(drivers.size)+'</strong><small>نام خانوادگی یکتا</small></div><div class="kpi"><label>جمع درآمد ماهانه قابل‌شناسایی</label><strong>'+fmt(totalIncome)+'</strong><small>بدون میانگین و جمع شش‌ماهه</small></div><div class="kpi"><label>ردیف‌های دارای کلید تکراری</label><strong>'+fmt(duplicateRows)+'</strong><small>برای بازبینی؛ حذف نشده‌اند</small></div></div><div class="panel"><h3>درآمد به تفکیک ماه</h3><div class="analysis-table"><table><thead><tr><th>ماه</th><th>جمع درآمد استخراج‌شده</th></tr></thead><tbody>'+monthRows.map(x=>'<tr><td>'+x.month+'</td><td>'+fmt(x.income)+'</td></tr>').join('')+'</tbody></table></div><p class="muted">مبالغ مطابق واحد درج‌شده در فایل اصلی هستند؛ واحد پول هنوز از منبع تأیید نشده است.</p></div><div class="grid"><div class="panel"><h3>پرونده خودروها · بر اساس درآمد ثبت‌شده</h3><div class="analysis-table"><table><thead><tr><th>شماره خودرو</th><th>نوع خودرو</th><th>راننده ثبت‌شده</th><th>درآمد</th><th>ماه فعال در داده</th></tr></thead><tbody>'+vehicleRows.slice(0,100).map(x=>'<tr><td>'+escapeHtml(x.vehicle)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.driver)+'</td><td>'+fmt(x.income)+'</td><td>'+x.months.size+'</td></tr>').join('')+'</tbody></table></div></div><div class="panel"><h3>پرونده رانندگان · بر اساس درآمد ثبت‌شده</h3><div class="analysis-table"><table><thead><tr><th>نام خانوادگی</th><th>خودرو</th><th>نوع خودرو</th><th>درآمد</th><th>ماه فعال در داده</th></tr></thead><tbody>'+driverRows.slice(0,100).map(x=>'<tr><td>'+escapeHtml(x.driver)+'</td><td>'+escapeHtml(x.vehicle)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+fmt(x.income)+'</td><td>'+x.months.size+'</td></tr>').join('')+'</tbody></table></div></div></div><div class="notice">این خروجی تحلیل اولیه است. شیت‌های میانگین، جمع شش‌ماهه و کارکرد در جمع درآمد ماهانه وارد نشده‌اند. برای محاسبه بهره‌وری، مقایسه منصفانه رانندگان و تحلیل توقفات، داده مأموریت، نسل دقیق خودرو و تاریخ توقف لازم است.</div>';
+  const incomePanel=document.getElementById('incomeLiveAnalysis');if(incomePanel)incomePanel.innerHTML='<p>جمع درآمد ماهانه قابل‌شناسایی: <b class="accent">'+fmt(totalIncome)+'</b></p><p class="muted">تعداد ماه‌های دارای داده درآمد: '+monthRows.length+' · خودرو: '+vehicles.size+' · راننده: '+drivers.size+'</p><div class="analysis-table"><table><thead><tr><th>ماه</th><th>درآمد</th></tr></thead><tbody>'+monthRows.map(x=>'<tr><td>'+x.month+'</td><td>'+fmt(x.income)+'</td></tr>').join('')+'</tbody></table></div>';
+  const notice=document.getElementById('dashboardDataNotice');if(notice)notice.textContent='تحلیل محلی از فایل «'+item.name+'» انجام شده است. این داده‌ها فقط در همین مرورگر ذخیره می‌شوند و هنوز توقفات و تعمیرات در منبع موجود نیست.';
+  const analysis={createdAt:new Date().toISOString(),records,monthly:monthRows,vehicleRows:vehicleRows.map(x=>({...x,months:[...x.months]})),driverRows:driverRows.map(x=>({...x,months:[...x.months]})),totalIncome,duplicateRows,sheetReports};
+  item.analysis=analysis;
+  const dbReq=indexedDB.open('orbitaFleetData',1);dbReq.onsuccess=()=>{const db=dbReq.result,tx=db.transaction('imports','readwrite');tx.objectStore('imports').put(item)};
+  let html='<div class="notice">استخراج و تحلیل اولیه در مرورگر انجام شد. هیچ ردیفی حذف یا ادغام نشده است.</div><div class="quality-report"><div class="quality-item">شیت‌های خوانده‌شده<b>'+sheetReports.length+'</b></div><div class="quality-item">ردیف‌های استخراج‌شده<b>'+records.length.toLocaleString('fa-IR')+'</b></div><div class="quality-item">شیت‌های چندبلوکی<b>'+sheetReports.filter(x=>x.blocks.length>1).length+'</b></div></div>';
+  sheetReports.forEach(r=>{html+='<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(r.name)+'</b><p class="muted">ردیف عنوان: '+r.header+' · '+r.blocks.map(b=>'بلوک '+b.block+': '+b.count+' رکورد، '+b.duplicates+' کلید تکراری').join(' | ')+'</p></div>'});
+  body.innerHTML=html;
+  const cp=document.createElement('button');cp.className='secondary-btn';cp.type='button';cp.textContent='کپی نتیجه تحلیل';cp.onclick=async()=>{try{await navigator.clipboard.writeText(body.innerText);cp.textContent='نتیجه کپی شد'}catch(e){}};body.prepend(cp);
+  const actions=document.createElement('div');actions.className='analysis-actions';
+  const exportBtn=document.createElement('button');exportBtn.className='primary';exportBtn.textContent='دانلود گزارش اکسل و پرونده‌ها';
+  exportBtn.onclick=()=>{
+   const wbOut=XLSX.utils.book_new();
+   const raw=records.map(r=>({'نام شیت':r.sheet,'نوع داده':r.sheetCategory,'ماه':r.month,'بلوک':r.block,'ردیف اصلی':r.row,'شماره خودرو':r.vehicle,'نام خانوادگی راننده':r.driver,'نوع خودرو':r.model,'نوع یدک':r.trailer,'درآمد':r.income,'کارکرد':r.work,'میانگین':r.average,'جمع کل':r.total,'درآمد ماهانه قابل جمع؟':r.isMonthlyIncome?'بله':'خیر'}));
+   const add=(name,data)=>{const ws=XLSX.utils.json_to_sheet(data.length?data:[{'پیام':'داده‌ای برای این گزارش موجود نیست'}]);XLSX.utils.book_append_sheet(wbOut,ws,name)};
+   add('ردیف‌های استخراج‌شده',raw);
+   add('خلاصه ماهانه',monthRows.map(x=>({'ماه':x.month,'جمع درآمد':x.income})));
+   add('پرونده خودرو',vehicleRows.map(x=>({'شماره خودرو':x.vehicle,'نوع خودرو':x.model,'راننده ثبت‌شده':x.driver,'جمع درآمد ماهانه':x.income,'تعداد ماه دارای داده':x.months.size,'تعداد ردیف':x.rows})));
+   add('پرونده راننده',driverRows.map(x=>({'نام خانوادگی':x.driver,'شماره خودرو':x.vehicle,'نوع خودرو':x.model,'جمع درآمد ماهانه':x.income,'تعداد ماه دارای داده':x.months.size,'تعداد ردیف':x.rows})));
+   add('کنترل کیفیت',sheetReports.map(x=>({'شیت':x.name,'ردیف عنوان':x.header,'تعداد بلوک':x.blocks.length,'تعداد ردیف‌ها':x.blocks.reduce((s,b)=>s+b.count,0),'کلیدهای تکراری':x.blocks.reduce((s,b)=>s+b.duplicates,0)})));
+   XLSX.writeFile(wbOut,'ORBITA-FLEET-analysis.xlsx');
+  };
+  actions.appendChild(exportBtn);body.prepend(actions);
+  dashboard.scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(err){body.innerHTML='<div class="notice">تحلیل کامل انجام نشد: '+escapeHtml(err.message||err)+'</div>'}
+}
+
 document.getElementById('importHistory').addEventListener('click',e=>{
  const ab=e.target.closest('[data-audit]');
  if(ab){const id=Number(ab.dataset.audit),rq=indexedDB.open('orbitaFleetData',1);rq.onsuccess=()=>{const db=rq.result,tx=db.transaction('imports','readonly'),g=tx.objectStore('imports').get(id);g.onsuccess=()=>{if(g.result)auditFullWorkbook(g.result)}};return}
