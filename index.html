@@ -56,7 +56,7 @@ main{padding:26px;max-width:1600px;width:100%;margin:auto}.page-head{display:fle
 <section id="allocation" class="view"><div class="page-head"><div><h1>تحلیل تخصیص رانندگان</h1><p>ارزیابی سناریوهای جابه‌جایی بر پایه داده</p></div></div><div class="panel placeholder">پیشنهادها پس از تحلیل هم‌زمان عملکرد راننده، وضعیت خودرو و نوع مأموریت ارائه می‌شود؛ خروجی سامانه حکم قطعی نخواهد بود.</div></section>
 <section id="imports" class="view"><div class="page-head"><div><h1>مرکز ورود اطلاعات و گزارش‌ها</h1><p>ورود اکسل، ثبت دستی و کنترل کیفیت داده</p></div></div><div class="panel import-panel">
 <h3>بارگذاری فایل اکسل ناوگان</h3>
-<p class="muted">فایل‌های Excel را انتخاب کن. ابتدا شیت‌ها و ردیف‌ها بررسی می‌شوند؛ هیچ اطلاعاتی تا زمان تأیید تو ثبت نخواهد شد.</p>
+<p class="muted">فایل‌های Excel را مستقیماً همین‌جا انتخاب کن؛ نیازی به آپلود در GitHub نیست. برای شناسایی سربرگ، فقط ۸۰ ردیف اول هر شیت بررسی می‌شود و فایل کامل پس از تأیید در حافظه محلی همین مرورگر ذخیره می‌شود.</p>
 <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="انتخاب فایل اکسل">
 <div style="font-size:34px;color:var(--amber)">⇧</div><b>فایل اکسل را اینجا رها کن</b><span class="muted">یا برای انتخاب فایل کلیک کن · XLSX، XLS، CSV</span>
 <input id="excelFile" type="file" accept=".xlsx,.xls,.csv" hidden>
@@ -88,17 +88,19 @@ fileInput.addEventListener('change',e=>{if(e.target.files[0])loadExcel(e.target.
 function loadExcel(file){
  const ext=file.name.split('.').pop().toLowerCase();
  if(!['xlsx','xls','csv'].includes(ext)){setStatus('فرمت فایل پشتیبانی نمی‌شود. فایل XLSX، XLS یا CSV انتخاب کن.');return}
- if(file.size>30*1024*1024){setStatus('حجم فایل بیشتر از ۳۰ مگابایت است. لطفاً فایل را کوچک‌تر یا به چند فایل تقسیم کن.');return}
+ if(file.size>100*1024*1024){setStatus('حجم فایل بیشتر از ۱۰۰ مگابایت است. برای جلوگیری از اختلال مرورگر، لطفاً فایل را به چند بخش تقسیم کن.');return}
  if(typeof XLSX==='undefined'){setStatus('پردازشگر اکسل بارگذاری نشد. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کن.');return}
  const reader=new FileReader();
  reader.onload=e=>{
   try{
+   setStatus('در حال بررسی ساختار فایل… لطفاً صفحه را نبند.');
    const data=new Uint8Array(e.target.result);
-   const wb=XLSX.read(data,{type:'array',cellDates:true});
-   workbookData={name:file.name,size:file.size,sheets:wb.SheetNames.map(name=>({name,rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:false}).filter(r=>r.some(v=>String(v??'').trim()!==''))}))};
-   activeSheet=0;renderWorkbook();setStatus('فایل با موفقیت خوانده شد. پیش‌نمایش و کنترل اولیه را بررسی کن؛ هنوز چیزی ثبت نشده است.');
+   // فقط ۸۰ ردیف ابتدایی هر شیت برای تشخیص سربرگ و ساختار خوانده می‌شود؛ فایل اصلی جداگانه و محلی نگهداری می‌شود.
+   const wb=XLSX.read(data,{type:'array',cellDates:true,sheetRows:80});
+   workbookData={name:file.name,size:file.size,fileBlob:file,sheets:wb.SheetNames.map(name=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:false}).filter(r=>r.some(v=>String(v??'').trim()!==''));return {name,rows,headerRowIndex:detectHeaderRow(rows)}})};
+   activeSheet=0;renderWorkbook();setStatus('ساختار فایل با موفقیت خوانده شد. برای کاهش فشار مرورگر فقط ۸۰ ردیف ابتدایی هر شیت بررسی شده؛ فایل کامل برای پردازش بعدی در همین مرورگر نگهداری می‌شود.');
    document.getElementById('confirmImport').disabled=false;
-  }catch(err){workbookData=null;setStatus('خواندن فایل ممکن نشد. لطفاً فایل سالم و غیررمزگذاری‌شده انتخاب کن. '+err.message)}
+  }catch(err){workbookData=null;setStatus('خواندن فایل ممکن نشد. ممکن است فایل بسیار حجیم، رمزگذاری‌شده یا آسیب‌دیده باشد. '+err.message)}
  };
  reader.onerror=()=>setStatus('خطا در خواندن فایل از دستگاه.');reader.readAsArrayBuffer(file);
 }
@@ -119,7 +121,7 @@ function detectHeaderRow(rows){
 function renderWorkbook(){
  const all=workbookData.sheets,rows=all.reduce((n,s)=>n+Math.max(0,s.rows.length-(s.headerRowIndex??detectHeaderRow(s.rows))-1),0);
  document.getElementById('fileSummary').style.display='grid';
- document.getElementById('fileSummary').innerHTML='<div class="summary-chip">نام فایل<b>'+escapeHtml(workbookData.name)+'</b></div><div class="summary-chip">تعداد شیت‌ها<b>'+all.length+'</b></div><div class="summary-chip">ردیف‌های داده<b>'+rows.toLocaleString('fa-IR')+'</b></div>';
+ document.getElementById('fileSummary').innerHTML='<div class="summary-chip">نام فایل<b>'+escapeHtml(workbookData.name)+'</b></div><div class="summary-chip">تعداد شیت‌ها<b>'+all.length+'</b></div><div class="summary-chip">ردیف‌های نمونه بررسی‌شده<b>'+rows.toLocaleString('fa-IR')+'</b></div>';
  document.getElementById('sheetTabs').innerHTML=all.map((x,i)=>'<button class="'+(i===activeSheet?'active':'')+'" data-sheet="'+i+'">'+escapeHtml(x.name)+' ('+Math.max(0,x.rows.length-(x.headerRowIndex??detectHeaderRow(x.rows))-1)+')</button>').join('');
  document.querySelectorAll('[data-sheet]').forEach(b=>b.addEventListener('click',()=>{activeSheet=Number(b.dataset.sheet);renderWorkbook()}));
  const sh=all[activeSheet],hi=sh.headerRowIndex??detectHeaderRow(sh.rows),head=sh.rows[hi]||[],body=sh.rows.slice(hi+1),seen=new Set();let dup=0,blank=0;
@@ -132,7 +134,7 @@ function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 document.getElementById('confirmImport').addEventListener('click',()=>{
  if(!workbookData)return;
  const req=indexedDB.open('orbitaFleetData',1);
- req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readwrite');tx.objectStore('imports').add({name:workbookData.name,size:workbookData.size,createdAt:new Date().toISOString(),sheets:workbookData.sheets});tx.oncomplete=()=>{setStatus('فایل در آرشیو محلی این مرورگر ثبت شد. داده‌ها هنوز نیازمند تطبیق ستون‌ها و تأیید ساختار برای ورود به شاخص‌های مدیریتی هستند.');workbookData=null;fileInput.value='';document.getElementById('confirmImport').disabled=true;document.getElementById('fileSummary').style.display='none';document.getElementById('sheetTabs').innerHTML='';document.getElementById('previewWrap').style.display='none';document.getElementById('qualityReport').innerHTML='';loadHistory()};tx.onerror=()=>setStatus('ذخیره‌سازی انجام نشد: '+tx.error)};
+ req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readwrite');tx.objectStore('imports').add({name:workbookData.name,size:workbookData.size,createdAt:new Date().toISOString(),fileBlob:workbookData.fileBlob,sheets:workbookData.sheets});tx.oncomplete=()=>{setStatus('فایل در آرشیو محلی این مرورگر ثبت شد. داده‌ها هنوز نیازمند تطبیق ستون‌ها و تأیید ساختار برای ورود به شاخص‌های مدیریتی هستند.');workbookData=null;fileInput.value='';document.getElementById('confirmImport').disabled=true;document.getElementById('fileSummary').style.display='none';document.getElementById('sheetTabs').innerHTML='';document.getElementById('previewWrap').style.display='none';document.getElementById('qualityReport').innerHTML='';loadHistory()};tx.onerror=()=>setStatus('ذخیره‌سازی انجام نشد: '+tx.error)};
  req.onerror=()=>setStatus('پایگاه داده محلی باز نشد.');
 });
 document.getElementById('clearSelection').addEventListener('click',()=>{workbookData=null;fileInput.value='';document.getElementById('confirmImport').disabled=true;document.getElementById('fileSummary').style.display='none';document.getElementById('sheetTabs').innerHTML='';document.getElementById('previewWrap').style.display='none';document.getElementById('qualityReport').innerHTML='';setStatus('فایل انتخابی لغو شد.',false)});
