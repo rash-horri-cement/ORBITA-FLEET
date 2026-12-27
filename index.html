@@ -134,12 +134,27 @@ document.getElementById('importHistory').addEventListener('click',e=>{
  get.onsuccess=()=>{const item=get.result;if(!item)return;
   document.getElementById('savedStructure').style.display='block';
   document.getElementById('savedStructureName').textContent=item.name;
+  const normalizeHeader=v=>String(v??'').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\s_\-./\\()]+/g,'').replace(/[آأإ]/g,'ا').trim();
+  const rules=[
+   {name:'شناسه / پلاک خودرو',keys:['پلاک','شمارهپلاک','کدخودرو','شناسهخودرو','خودرو','ماشین','truckid','vehicleid','plate','registration']},
+   {name:'مدل / تیپ / نسل خودرو',keys:['مدلخودرو','نوعخودرو','تیپخودرو','نسلخودرو','سازنده','برندخودرو','کامیون','اکسور','پیلسان','model','vehiclemodel','generation','trucktype']},
+   {name:'نام راننده',keys:['نامراننده','راننده','نامو نامخانوادگی','drivername','driver']},
+   {name:'شناسه راننده',keys:['کدراننده','شمارهپرسنلی','شناسه‌راننده','driverid','personnelid']},
+   {name:'درآمد / کرایه',keys:['درآمد','کرایه','مبلغبار','مبلغحمل','فروش','درآمدناخالص','income','revenue','freight','fare','amount']},
+   {name:'تاریخ مأموریت / درآمد',keys:['تاریخ','روز','ماه','سال','تاریخبارگیری','تاریخ تخلیه','تاریخماموریت','date','month','year']},
+   {name:'مسیر / مبدأ / مقصد',keys:['مسیر','مبدا','مبدأ','مقصد','شهرمبدا','شهدمقصد','route','origin','destination']},
+   {name:'تعداد / حجم مأموریت',keys:['تعدادسفر','تعدادبار','تناژ','وزن','مقدار','کیلومتر','کارکرد','tripcount','tonnage','distance','quantity']},
+   {name:'توقف / خرابی',keys:['توقف','مدتتوقف','علتتوقف','خرابی','تاریخشروع','تاریخپایان','زمانتوقف','downtime','breakdown','stop']},
+   {name:'تعمیرات / قطعات',keys:['تعمیر','سرویس','قطعه','شرحخرابی','شرح تعمیر','maintenance','repair','service','part']},
+   {name:'هزینه تعمیرات',keys:['هزین','مبلغتعمیر','هزینهقطعه','هزینهسرویس','repaircost','maintenancecost','cost']},
+   {name:'وضعیت / آماده‌به‌کاری',keys:['وضعیت','آمادهبهکار','فعال','غیرفعال','status','availability']}
+  ];
+  const classifyHeader=h=>{const n=normalizeHeader(h);for(const r of rules)if(r.keys.some(k=>n.includes(normalizeHeader(k))))return r.name;return 'نیازمند بررسی'};
+  const sheetType=headers=>{const cats=headers.map(classifyHeader);const count=x=>cats.filter(v=>v===x).length; if(count('درآمد / کرایه')&& (count('نام راننده')||count('شناسه / پلاک خودرو')))return 'احتمالاً اطلاعات درآمد و مأموریت';if(count('توقف / خرابی'))return 'احتمالاً سوابق توقفات';if(count('تعمیرات / قطعات')||count('هزینه تعمیرات'))return 'احتمالاً سوابق تعمیرات';if(count('مدل / تیپ / نسل خودرو')||count('شناسه / پلاک خودرو'))return 'احتمالاً فهرست خودروها';if(count('نام راننده')||count('شناسه راننده'))return 'احتمالاً فهرست رانندگان';return 'نوع شیت هنوز مشخص نیست'};
   document.getElementById('savedStructureBody').innerHTML=item.sheets.map((sh,i)=>{
-   const rows=sh.rows||[],headers=rows[0]||[];
-   return '<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(sh.name)+'</b><p class="muted">تعداد ردیف‌های داده: '+Math.max(0,rows.length-1).toLocaleString('fa-IR')+' · تعداد ستون‌ها: '+headers.length.toLocaleString('fa-IR')+'</p><p><b>نام ستون‌ها:</b> '+(headers.length?headers.map(h=>'<span class="tag" style="display:inline-block;margin:3px">'+escapeHtml(h||'ستون بدون نام')+'</span>').join(''):'در این شیت عنوان ستون شناسایی نشد.')+'</p></div>';
+   const rows=sh.rows||[],headers=rows[0]||[],cats=headers.map(classifyHeader),recognized=cats.filter(x=>x!=='نیازمند بررسی').length;
+   return '<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(sh.name)+'</b><p class="muted">تعداد ردیف‌های داده: '+Math.max(0,rows.length-1).toLocaleString('fa-IR')+' · تعداد ستون‌ها: '+headers.length.toLocaleString('fa-IR')+'</p><p><span class="tag">'+escapeHtml(sheetType(headers))+'</span> <span class="muted">ستون‌های شناسایی‌شده: '+recognized+' از '+headers.length+'</span></p><div style="overflow:auto"><table><thead><tr><th>نام ستون در اکسل</th><th>دسته‌بندی پیشنهادی سامانه</th></tr></thead><tbody>'+headers.map((h,j)=>'<tr><td>'+escapeHtml(h||'ستون بدون نام')+'</td><td>'+ (cats[j]==='نیازمند بررسی'?'<span class="muted">نیازمند بررسی دستی</span>':'<b>'+escapeHtml(cats[j])+'</b>')+'</td></tr>').join('')+'</tbody></table></div></div>';
   }).join('');
-  const report={fileName:item.name,registeredAt:item.createdAt,sheets:item.sheets.map(sh=>({sheetName:sh.name,dataRowCount:Math.max(0,(sh.rows||[]).length-1),columnCount:((sh.rows||[])[0]||[]).length,columns:((sh.rows||[])[0]||[]).map((h,i)=>({index:i+1,name:String(h??'').trim()||'ستون بدون نام'}))}))};
-  const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ORBITA-FLEET-ساختار-اکسل.json';a.click();URL.revokeObjectURL(url);
   document.getElementById('savedStructure').scrollIntoView({behavior:'smooth',block:'start'});
  };
  };
