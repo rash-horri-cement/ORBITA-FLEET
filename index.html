@@ -161,7 +161,7 @@ async function auditFullWorkbook(item){
   if(!item.fileBlob)throw new Error('نسخه کامل فایل در آرشیو محلی موجود نیست. لطفاً فایل را دوباره در همین مرورگر بارگذاری و ثبت کن.');
   const wb=XLSX.read(await item.fileBlob.arrayBuffer(),{type:'array',cellDates:true});
   const norm=s=>String(s??'').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u200c\s_\-./()]/g,'').trim();
-  const keyType=h=>{let n=norm(h);if(n.includes('شمارهخودرو')||n.includes('پلاک')||n.includes('کدخودرو'))return'vehicle';if(n.includes('نامخانوادگی')||n==='راننده')return'driver';if(n.includes('نوعخودرو')||n.includes('مدلخودرو'))return'model';if(n.includes('نوعیدک')||n.includes('تریلر')||n==='یدک')return'trailer';if(n.includes('درآمد')||n.includes('کرایه'))return'income';if(n.includes('کارکرد'))return'work';if(n.includes('میانگین'))return'average';if(n.includes('جمعکل')||n==='جمع')return'total';if(n==='ردیف'||n==='رديف')return'row';return'other'};
+  const keyType=h=>{let n=norm(h);if(n.includes('شمارهخودرو')||n.includes('پلاک')||n.includes('کدخودرو'))return'vehicle';if(n.includes('نامخانوادگی')||n==='راننده')return'driver';if(n.includes('نوعخودرو')||n.includes('مدلخودرو'))return'model';if(n.includes('نوعیدک')||n.includes('تریلر')||n==='یدک')return'trailer';if(n.includes('درآمد')||n.includes('کرایه'))return'income';if(n.includes('کارکرد'))return'work';if(n.includes('میانگین'))return'average';if(n.includes('جمعکل')||n==='جمع')return'total';const mm=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'].find(m=>n===norm(m));if(mm)return'month_'+mm;if(n==='ردیف'||n==='رديف')return'row';return'other'};
   const reports=[];const flatRows=[];
   for(const wsName of wb.SheetNames){
    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wsName],{header:1,defval:'',raw:false});
@@ -276,7 +276,7 @@ async function auditFullWorkbook(item){
   const exportBtn=document.createElement('button');exportBtn.className='primary';exportBtn.textContent='دانلود گزارش اکسل و پرونده‌ها';
   exportBtn.onclick=()=>{
    const wbOut=XLSX.utils.book_new();
-   const raw=records.map(r=>({'نام شیت':r.sheet,'نوع داده':r.sheetCategory,'ماه':r.month,'بلوک':r.block,'ردیف اصلی':r.row,'شماره خودرو':r.vehicle,'نام خانوادگی راننده':r.driver,'نوع خودرو':r.model,'نوع یدک':r.trailer,'درآمد':r.income,'کارکرد':r.work,'میانگین':r.average,'جمع کل':r.total,'درآمد ماهانه قابل جمع؟':r.isMonthlyIncome?'بله':'خیر'}));
+   const raw=records.map(r=>({'نام شیت':r.sheet,'نوع داده':r.sheetCategory,'ماه':r.month,'بلوک':r.block,'ردیف اصلی':r.row,'شماره خودرو':r.vehicle,'نام خانوادگی راننده':r.driver,'نوع خودرو':r.model,'نوع یدک':r.trailer,'درآمد':r.income,'کارکرد':r.work,'میانگین':r.average,'جمع کل':r.total,'فروردین':r.month_فروردین||'','اردیبهشت':r.month_اردیبهشت||'','خرداد':r.month_خرداد||'','تیر':r.month_تیر||'','مرداد':r.month_مرداد||'','شهریور':r.month_شهریور||'','درآمد ماهانه قابل جمع؟':r.isMonthlyIncome?'بله':'خیر'}));
    const add=(name,data)=>{const ws=XLSX.utils.json_to_sheet(data.length?data:[{'پیام':'داده‌ای برای این گزارش موجود نیست'}]);XLSX.utils.book_append_sheet(wbOut,ws,name)};
    add('ردیف‌های استخراج‌شده',raw);
    add('خلاصه ماهانه',monthRows.map(x=>({'ماه':x.month,'جمع درآمد':x.income})));
