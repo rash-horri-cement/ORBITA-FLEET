@@ -150,7 +150,7 @@ async function auditFullWorkbook(item){
  try{
   if(!item.fileBlob)throw new Error('نسخه کامل فایل در آرشیو محلی موجود نیست. لطفاً فایل را دوباره در همین مرورگر بارگذاری و ثبت کن.');
   const wb=XLSX.read(await item.fileBlob.arrayBuffer(),{type:'array',cellDates:true});
-  const norm=s=>String(s??'').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\\u200c\\s_\\-./\\()]/g,'').trim();
+  const norm=s=>String(s??'').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u200c\s_\-./()]/g,'').trim();
   const keyType=h=>{let n=norm(h);if(n.includes('شمارهخودرو')||n.includes('پلاک')||n.includes('کدخودرو'))return'vehicle';if(n.includes('نامخانوادگی')||n==='راننده')return'driver';if(n.includes('نوعخودرو')||n.includes('مدلخودرو'))return'model';if(n.includes('نوعیدک')||n.includes('تریلر')||n==='یدک')return'trailer';if(n.includes('درآمد')||n.includes('کرایه'))return'income';if(n.includes('کارکرد'))return'work';if(n.includes('میانگین'))return'average';if(n.includes('جمعکل')||n==='جمع')return'total';if(n==='ردیف'||n==='رديف')return'row';return'other'};
   const reports=[];
   for(const wsName of wb.SheetNames){
