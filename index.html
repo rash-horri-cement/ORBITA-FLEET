@@ -151,45 +151,84 @@ document.getElementById('clearSelection').addEventListener('click',()=>{workbook
 function renderDashboardFromAnalysis(analysis,sourceName){
  if(!analysis)return;
  const fmt=n=>Number(n||0).toLocaleString('fa-IR');
- const vehicles=Array.isArray(analysis.vehicleRows)?analysis.vehicleRows:[];
- const drivers=Array.isArray(analysis.driverRows)?analysis.driverRows:[];
+ const bn=n=>(Number(n||0)/1e9).toLocaleString('fa-IR',{maximumFractionDigits:2});
  const months=Array.isArray(analysis.monthly)?analysis.monthly:[];
- const multi=(analysis.sheetReports||[]).filter(x=>(x.blocks||[]).length>1).length;
- const caution=multi>0||Number(analysis.duplicateRows||0)>0;
+ const records=Array.isArray(analysis.records)?analysis.records:[];
+ const valid=records.filter(r=>r.isMonthlyIncome&&r.incomeValue!==null&&r.vehicle&&r.model&&r.driver);
+ const vehicleSet=new Set(valid.map(r=>String(r.vehicle).trim()));
+ const driverSet=new Set(valid.map(r=>String(r.driver).trim()));
+ const total=valid.reduce((a,r)=>a+Number(r.incomeValue||0),0);
+ const modelMap=new Map(),driverMap=new Map();
+ valid.forEach(r=>{
+  const m=r.model||'نامشخص';if(!modelMap.has(m))modelMap.set(m,{name:m,income:0,rows:0,vehicles:new Set()});
+  const mg=modelMap.get(m);mg.income+=Number(r.incomeValue||0);mg.rows++;mg.vehicles.add(r.vehicle);
+  const d=(r.driver||'نامشخص')+' × '+(r.vehicle||'بدون پلاک');if(!driverMap.has(d))driverMap.set(d,{name:d,driver:r.driver,vehicle:r.vehicle,model:r.model,trailer:r.trailer||'نامشخص',income:0,months:new Set()});
+  const dg=driverMap.get(d);dg.income+=Number(r.incomeValue||0);dg.months.add(r.periodKey||r.month);
+ });
+ const models=[...modelMap.values()].sort((a,b)=>b.income-a.income);
+ // Fair provisional benchmark: compare each truck only with the same model + trailer in the same month.
+ // Require at least 3 trucks in the peer group; do not score records with missing trailer data.
+ const cohorts=new Map();
+ valid.forEach(r=>{
+  const trailer=r.trailer||'';
+  if(!trailer||trailer==='نامشخص'||trailer==='تعارض در منبع')return;
+  const key=(r.periodKey||r.month)+'|'+r.model+'|'+trailer;
+  if(!cohorts.has(key))cohorts.set(key,[]);
+  cohorts.get(key).push(r);
+ });
+ const driverScores=new Map();
+ cohorts.forEach((rows,key)=>{
+  const uniqueVehicles=new Set(rows.map(r=>r.vehicle)).size;
+  if(uniqueVehicles<3)return;
+  const vals=rows.map(r=>Number(r.incomeValue||0)).sort((a,b)=>a-b);
+  const mid=Math.floor(vals.length/2),median=vals.length%2?vals[mid]:(vals[mid-1]+vals[mid])/2;
+  if(!median)return;
+  rows.forEach(r=>{
+   const dk=(r.driver||'نامشخص')+' × '+(r.vehicle||'بدون پلاک');
+   if(!driverScores.has(dk))driverScores.set(dk,{name:dk,driver:r.driver,vehicle:r.vehicle,model:r.model,trailer:r.trailer,ratios:[],months:new Set(),peerMonths:new Set()});
+   const x=driverScores.get(dk);x.ratios.push(Number(r.incomeValue||0)/median*100);x.months.add(r.periodKey||r.month);x.peerMonths.add(r.periodKey||r.month);
+  });
+ });
+ const scores=[...driverScores.values()].map(x=>({...x,index:x.ratios.reduce((a,b)=>a+b,0)/x.ratios.length})).sort((a,b)=>b.index-a.index);
+ const scoreRows=scores.slice(0,20);
+ const missingTrailer=valid.filter(r=>!r.trailer||r.trailer==='نامشخص'||r.trailer==='تعارض در منبع').length;
+ const years=months.map(x=>x.month);
+ const monthTotal=months.reduce((a,x)=>a+Number(x.income||0),0);
+ const monthRows=months.map(x=>'<tr><td>'+escapeHtml(x.month)+'</td><td>'+bn(x.income)+'</td><td>'+fmt((x.blocks&&x.blocks[1])||0)+'</td><td>'+fmt((x.blocks&&x.blocks[2])||0)+'</td></tr>').join('');
+ const modelRows=models.map(x=>'<tr><td>'+escapeHtml(x.name)+'</td><td>'+x.vehicles.size.toLocaleString('fa-IR')+'</td><td>'+fmt(x.rows)+'</td><td><b>'+bn(x.income)+'</b></td><td>'+bn(x.income/Math.max(1,x.rows))+'</td></tr>').join('');
+ const scoreTable=scoreRows.map(x=>'<tr><td>'+escapeHtml(x.driver)+'</td><td>'+escapeHtml(x.vehicle)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.trailer)+'</td><td><b>'+x.index.toLocaleString('fa-IR',{maximumFractionDigits:1})+'</b></td><td>'+x.peerMonths.size.toLocaleString('fa-IR')+'</td></tr>').join('');
  const cards=document.querySelectorAll('#dashboard .kpis .kpi');
  cards.forEach(card=>{
-  const label=card.querySelector('label')?.textContent||'';
-  const value=card.querySelector('strong'),small=card.querySelector('small');
+  const label=card.querySelector('label')?.textContent||'',value=card.querySelector('strong'),small=card.querySelector('small');
   if(!value)return;
-  if(label.includes('تعداد خودرو')){
-   value.textContent=fmt(vehicles.length);if(small)small.textContent='خودروهای دارای درآمد ثبت‌شده';
-  }else if(label.includes('درآمد')){
-   value.textContent=fmt(analysis.totalIncome);if(small)small.textContent=caution?'جمع اولیه؛ نیازمند تأیید بلوک‌های تکراری':'جمع استخراج‌شده از شیت‌های ماهانه';
-   if(caution)card.querySelector('label').textContent='جمع اولیه درآمد استخراج‌شده';
-  }else if(label.includes('روزهای توقف')){
-   value.textContent='داده موجود نیست';if(small)small.textContent='فایل توقفات هنوز ثبت نشده است';
-  }else if(label.includes('آماده‌به‌کاری')){
-   value.textContent='داده موجود نیست';if(small)small.textContent='نیازمند سوابق وضعیت و توقف';
-  }
+  if(label.includes('تعداد خودرو')){value.textContent=fmt(vehicleSet.size);if(small)small.textContent='خودروهای دارای رکورد معتبر';}
+  else if(label.includes('درآمد')){value.textContent=bn(total)+' میلیارد ریال';if(small)small.textContent='جمع ۱۳ ماه موجود در فایل';}
+  else if(label.includes('روزهای توقف')){value.textContent='داده موجود نیست';if(small)small.textContent='نیازمند فایل توقفات';}
+  else if(label.includes('آماده‌به‌کاری')){value.textContent='داده موجود نیست';if(small)small.textContent='نیازمند سوابق وضعیت خودرو';}
  });
  const chart=document.querySelector('#dashboard .grid .panel .placeholder');
- if(chart){
-  if(months.length){
-   const max=Math.max(1,...months.map(x=>Number(x.income)||0));
-   chart.className='dashboard-month-chart';
-   chart.innerHTML='<div class="bars">'+months.map(x=>{const v=Number(x.income)||0;const h=Math.max(4,Math.round(v/max*100));return '<div class="bar" style="height:'+h+'%" data-v="'+fmt(v)+'" title="'+escapeHtml(x.month)+' · '+fmt(v)+'"></div>'}).join('')+'</div><div class="bar-labels">'+months.map(x=>'<span>'+escapeHtml(x.month)+'</span>').join('')+'</div><p class="muted" style="margin-top:12px">مبالغ مطابق واحد فایل اصلی است؛ درآمد فعلاً اولیه است و ممکن است بلوک‌های دوطرفه نیازمند تطبیق باشند.</p>';
-  }else{chart.textContent='در شیت‌های تحلیل‌شده داده ماهانه قابل‌شناسایی پیدا نشد.'}
+ if(chart&&months.length){
+  const max=Math.max(1,...months.map(x=>Number(x.income)||0));
+  chart.className='dashboard-month-chart';
+  chart.innerHTML='<div class="bars">'+months.map(x=>{const v=Number(x.income)||0;return '<div class="bar" style="height:'+Math.max(4,Math.round(v/max*100))+'%" title="'+escapeHtml(x.month)+' · '+bn(v)+' میلیارد ریال"></div>'}).join('')+'</div><div class="bar-labels">'+months.map(x=>'<span>'+escapeHtml(x.month)+'</span>').join('')+'</div><p class="muted" style="margin-top:12px">واحد: میلیارد ریال · فقط شیت‌های ماهانه؛ میانگین‌ها و جمع‌های تجمیعی دوباره‌شماری نشده‌اند.</p>';
  }
  const live=document.getElementById('fleetLiveAnalysis');
  if(live){
-  live.innerHTML='<div class="notice"><b>بازه درخواستی گزارش:</b> '+reportRange.label+'<br>توجه: فایل فعلی برای بسیاری از شیت‌ها فقط نام ماه را دارد و سال شمسی هر رکورد مشخص نیست؛ بنابراین فعلاً نمی‌توان جمع‌ها را با اطمینان به تفکیک ۱۴۰۴ و ۱۴۰۵ یا کل بازه ۲۱ماهه نسبت داد. برای جلوگیری از عددسازی، ماه‌ها با سال نامشخص نمایش داده می‌شوند.</div><div class="analysis-grid"><div class="kpi"><label>خودروهای دارای درآمد ثبت‌شده</label><strong>'+fmt(vehicles.length)+'</strong><small>شناسه یکتای استخراج‌شده</small></div><div class="kpi"><label>رانندگان دارای درآمد ثبت‌شده</label><strong>'+fmt(drivers.length)+'</strong><small>نام خانوادگی یکتا</small></div><div class="kpi"><label>ماه‌های دارای داده درآمد</label><strong>'+fmt(months.length)+'</strong><small>از شیت‌های ماهانه قابل‌شناسایی</small></div><div class="kpi"><label>ردیف‌های دارای کلید تکراری</label><strong>'+fmt(analysis.duplicateRows||0)+'</strong><small>برای بازبینی؛ حذف نشده‌اند</small></div></div><div class="notice">'+(caution?'هشدار کنترل کیفیت: '+fmt(multi)+' شیت چندبلوکی شناسایی شده است؛ جمع درآمد تا تأیید تطبیق بلوک‌ها موقت است.':'تحلیل محلی از فایل ثبت‌شده بازیابی شد.')+' منبع: '+escapeHtml(sourceName||'فایل ثبت‌شده')+'. داده توقفات و آماده‌به‌کاری هنوز موجود نیست.</div>';
+  live.innerHTML='<div class="notice"><b>وضعیت پوشش داده:</b> ۱۳ ماه از ۲۱ ماه بازه درخواستی موجود است؛ از آبان ۱۴۰۴ تا آبان ۱۴۰۵. سال آبان تا اسفند ۱۴۰۴ از توالی گزارش‌ها استنباط شده و سال فروردین تا آبان ۱۴۰۵ در عنوان شیت‌ها درج شده است. درآمدها به ریال‌اند.</div>'+
+  '<div class="analysis-grid"><div class="kpi"><label>جمع درآمد ثبت‌شده</label><strong>'+bn(total)+' میلیارد ریال</strong><small>۱۳ ماه · بدون میانگین و شیت تجمیعی</small></div><div class="kpi"><label>خودروهای دارای رکورد</label><strong>'+fmt(vehicleSet.size)+'</strong><small>پلاک یکتا در شیت‌های ماهانه</small></div><div class="kpi"><label>رکوردهای معتبر ماهانه</label><strong>'+fmt(valid.length)+'</strong><small>با پلاک، مدل، راننده و مبلغ</small></div><div class="kpi"><label>راننده/خودروهای قابل بررسی</label><strong>'+fmt(driverMap.size)+'</strong><small>ترکیب نام راننده و پلاک؛ نه شمار رانندگان یکتا</small></div></div>'+
+  '<div class="panel"><h3>روند درآمد ماهانه</h3><div class="analysis-table"><table><thead><tr><th>ماه</th><th>درآمد (میلیارد ریال)</th><th>بلوک اول (ریال)</th><th>بلوک دوم (ریال)</th></tr></thead><tbody>'+monthRows+'</tbody></table></div></div>'+
+  '<div class="panel"><h3>درآمد به تفکیک نوع خودرو</h3><p class="muted">میانگین هر رکورد ماهانه، نه درآمد روزانه یا سود خالص.</p><div class="analysis-table"><table><thead><tr><th>مدل خودرو</th><th>تعداد خودرو</th><th>رکورد ماهانه</th><th>جمع درآمد (میلیارد ریال)</th><th>میانگین هر رکورد (میلیارد ریال)</th></tr></thead><tbody>'+modelRows+'</tbody></table></div></div>'+
+  '<div class="panel"><h3>روش مقایسه منصفانه رانندگان · نسخه آزمایشی</h3><p>برای هر ماه، درآمد هر راننده فقط با خودروهای هم‌مدل و هم‌نوع یدک در همان ماه مقایسه می‌شود. معیار گروه، میانه درآمد هم‌رده‌هاست؛ شاخص ۱۰۰ یعنی برابر میانه، ۱۱۰ یعنی ۱۰٪ بالاتر و ۹۰ یعنی ۱۰٪ پایین‌تر. گروه کمتر از ۳ خودرو امتیاز نمی‌گیرد.</p><div class="notice">محدودیت مهم: نوع یدک فقط در شیت مرجع مقطعی «میانگین ۸ماهه» ثبت شده و به پلاک‌های منطبق وصل شده است؛ این انتساب برای ماه‌های دیگر قطعی نیست. '+fmt(missingTrailer)+' رکورد ماهانه یدک قابل اتکا ندارند و در امتیازدهی وارد نشده‌اند. مدل پیلسان در شیت مرجع یدک ندارد؛ بنابراین فعلاً امتیاز ترکیب پیلسان×یدک صادر نمی‌شود.</div><div class="analysis-table"><table><thead><tr><th>راننده × خودرو</th><th>پلاک</th><th>مدل</th><th>یدک مرجع</th><th>شاخص نسبت به هم‌رده (۱۰۰=میانه)</th><th>ماه قابل مقایسه</th></tr></thead><tbody>'+scoreTable+'</tbody></table></div><p class="muted">این شاخص فقط غربالگری اولیه است؛ مأموریت، مسیر، تناژ، روز فعال، نرخ بار و هزینه‌ها هنوز کنترل نشده‌اند. برای ارزیابی قطعی راننده استفاده نشود.</p></div>'+
+  '<div class="panel"><h3>دسته‌بندی‌های مدیریتی</h3><ul><li>نوع کشنده: پیلسان، فوتون، اسکانیا بر اساس سری، آکسور، کاماز و سایر مدل‌ها.</li><li>نوع یدک: یخچال، تانکر، چادری، کمپرسی، لبه‌دار و نامشخص.</li><li>ترکیب عملیاتی: مدل کشنده × نوع یدک؛ مبنای اصلی مقایسه هم‌رده.</li><li>گروه سنی/نسل: پس از افزودن سال ساخت یا نسل دقیق هر پلاک.</li><li>گروه مسیر و بار: پس از افزودن مسیر، نوع کالا، تناژ و نرخ کرایه.</li></ul></div>'+
+  '<div class="notice">توقفات، تعمیرات، سود خالص، درآمد به ازای مأموریت و بهره‌وری کیلومتری از این فایل به‌تنهایی قابل محاسبه نیستند. شیت شش‌ماهه برای کنترل استفاده می‌شود و به جمع ماهانه اضافه نشده است.</div>';
  }
+ const income=document.getElementById('incomeLiveAnalysis');
+ if(income)income.innerHTML='<div class="notice">واحد مبالغ: ریال · جمع درآمد ۱۳ ماه: '+bn(total)+' میلیارد ریال. پوشش بازه کامل ۲۱ماهه نیست.</div><div class="analysis-table"><table><thead><tr><th>ماه</th><th>درآمد (میلیارد ریال)</th></tr></thead><tbody>'+months.map(x=>'<tr><td>'+escapeHtml(x.month)+'</td><td>'+bn(x.income)+'</td></tr>').join('')+'</tbody></table></div>';
  const notice=document.getElementById('dashboardDataNotice');
- if(notice)notice.textContent='اطلاعات تحلیلی فایل «'+(sourceName||'ثبت‌شده')+'» در این مرورگر بازیابی شده است. خودرو و درآمد از فایل استخراج شده‌اند؛ توقفات و آماده‌به‌کاری تا ورود داده معتبر نمایش داده نمی‌شوند.';
+ if(notice)notice.textContent='فایل «'+(sourceName||'ثبت‌شده')+'» تحلیل شده است. واحد مبالغ ریال است؛ داده‌ها فقط در همین مرورگر ذخیره می‌شوند. مقایسه رانندگان فعلاً آزمایشی و محدود به هم‌مدل/هم‌یدک است.';
 }
-
 function loadHistory(){
- const req=indexedDB.open('orbitaFleetData',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').getAll();get.onsuccess=()=>{const items=get.result||[];const latest=items.slice().sort((a,b)=>b.id-a.id)[0];const analyzed=items.filter(x=>x.analysis).sort((a,b)=>b.id-a.id)[0];if(analyzed&&analyzed.analysis.algorithmVersion===2){renderDashboardFromAnalysis(analyzed.analysis,analyzed.name)}else if(latest&&latest.fileBlob){const n=document.getElementById('dashboardDataNotice');if(n)n.textContent='فایل اکسل ثبت‌شده پیدا شد؛ تحلیل اولیه به‌صورت خودکار در حال اجراست. لطفاً صفحه را نبند.';auditFullWorkbook(latest)}else{const n=document.getElementById('dashboardDataNotice');if(n)n.textContent='هنوز فایل اکسل قابل‌تحلیلی در حافظه این مرورگر پیدا نشد. از «ورود فایل اکسل» فایل را بارگذاری، ثبت و تحلیل کن.'}const el=document.getElementById('importHistory');if(!items.length){el.className='placeholder';el.textContent='هنوز فایلی ثبت نشده است.';return}el.className='';el.innerHTML=items.sort((a,b)=>b.id-a.id).map(x=>'<div class="history-row"><span><b>'+escapeHtml(x.name)+'</b><br><span class="muted">'+new Date(x.createdAt).toLocaleString('fa-IR')+' · '+x.sheets.length+' شیت</span></span><span><span class="muted">ثبت محلی · '+(x.size/1024/1024).toFixed(2)+' MB</span><br><button class="secondary-btn" type="button" data-inspect="'+x.id+'" style="margin-top:7px">بررسی شیت‌ها و ستون‌ها</button> <button class="secondary-btn" type="button" data-audit="'+x.id+'" style="margin-top:7px">تحلیل کامل اکسل و تطبیق بلوک‌ها</button></span></div>').join('')}}
+ const req=indexedDB.open('orbitaFleetData',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').getAll();get.onsuccess=()=>{const items=get.result||[];const latest=items.slice().sort((a,b)=>b.id-a.id)[0];const analyzed=items.filter(x=>x.analysis).sort((a,b)=>b.id-a.id)[0];if(analyzed&&analyzed.analysis.algorithmVersion>=8){renderDashboardFromAnalysis(analyzed.analysis,analyzed.name)}else if(latest&&latest.fileBlob){const n=document.getElementById('dashboardDataNotice');if(n)n.textContent='فایل اکسل ثبت‌شده پیدا شد؛ تحلیل اولیه به‌صورت خودکار در حال اجراست. لطفاً صفحه را نبند.';auditFullWorkbook(latest)}else{const n=document.getElementById('dashboardDataNotice');if(n)n.textContent='هنوز فایل اکسل قابل‌تحلیلی در حافظه این مرورگر پیدا نشد. از «ورود فایل اکسل» فایل را بارگذاری، ثبت و تحلیل کن.'}const el=document.getElementById('importHistory');if(!items.length){el.className='placeholder';el.textContent='هنوز فایلی ثبت نشده است.';return}el.className='';el.innerHTML=items.sort((a,b)=>b.id-a.id).map(x=>'<div class="history-row"><span><b>'+escapeHtml(x.name)+'</b><br><span class="muted">'+new Date(x.createdAt).toLocaleString('fa-IR')+' · '+x.sheets.length+' شیت</span></span><span><span class="muted">ثبت محلی · '+(x.size/1024/1024).toFixed(2)+' MB</span><br><button class="secondary-btn" type="button" data-inspect="'+x.id+'" style="margin-top:7px">بررسی شیت‌ها و ستون‌ها</button> <button class="secondary-btn" type="button" data-audit="'+x.id+'" style="margin-top:7px">تحلیل کامل اکسل و تطبیق بلوک‌ها</button></span></div>').join('')}}
 }
 
 async function auditStructureBlocks(item){
@@ -281,6 +320,13 @@ async function auditFullWorkbook(item){
      rec.sheetCategory=norm(wsName).includes('میانگین')?'میانگین دوره‌ای':(norm(wsName).includes('6ماهه')||norm(wsName).includes('۶ماهه')?'تجمیعی شش‌ماهه':(norm(wsName).includes('کارکرد')?'کارکرد':'بررسی نام شیت'));
      const exactMonth=monthNames.find(m=>norm(m)===norm(wsName.replace(/\s*\(\d+\)\s*/g,'')));
      rec.month=exactMonth||'';
+     const titleText=String((rows.slice(0,hi).flat().join(' ')||''));
+     const titleYear=(titleText.match(/14\\d{2}/)||[])[0]||'';
+     const sheetNorm=norm(wsName);
+     const inferred1404=['کارکردآبان','کارکردآذر','دی','بهمن','اسفند2'].includes(sheetNorm);
+     rec.year=titleYear||(inferred1404?'1404':(['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان'].some(m=>sheetNorm===norm(m))?'1405':''));
+     rec.periodKey=exactMonth&&rec.year?(rec.year+'/'+String(monthNames.indexOf(exactMonth)+1).padStart(2,'0')):(exactMonth||'');
+     rec.yearBasis=titleYear?'مستند به عنوان شیت':(inferred1404?'استنباط‌شده از توالی گزارش‌ها':'نامشخص');
      rec.isMonthlyIncome=!!exactMonth&&!norm(wsName).includes('کارکرد')&&!norm(wsName).includes('میانگین')&&rec.incomeValue!==null;
      records.push(rec);count++;
     }
@@ -292,7 +338,7 @@ async function auditFullWorkbook(item){
   // Trailer type is present in the 8-month average sheet, not consistently in monthly sheets.
   // Transfer it only when the vehicle has exactly one unambiguous trailer value in that reference sheet.
   const trailerByVehicle=new Map();
-  records.filter(r=>norm(r.sheet).includes('میانگین8ماهه')&&r.vehicle&&r.trailer).forEach(r=>{
+  records.filter(r=>norm(r.sheet).includes('میانگین8ماهه')&&r.vehicle&&r.trailer&&norm(r.trailer)!=='تعمیرگاه'&&r.model&&r.incomeValue!==null).forEach(r=>{
    const k=norm(r.vehicle);if(!trailerByVehicle.has(k))trailerByVehicle.set(k,new Set());trailerByVehicle.get(k).add(r.trailer);
   });
   monthly.forEach(r=>{
@@ -308,7 +354,7 @@ async function auditFullWorkbook(item){
    const vk=norm(r.vehicle),dk=norm(r.driver),key=vk+'|'+dk;
    if(vk){let x=vehicles.get(vk)||{vehicle:r.vehicle,model:r.model,driver:r.driver,income:0,months:new Set(),rows:0};x.income+=r.incomeValue||0;x.months.add(r.month);x.rows++;if(!x.model&&r.model)x.model=r.model;if(!x.driver&&r.driver)x.driver=r.driver;vehicles.set(vk,x)}
    if(dk){let x=drivers.get(dk)||{driver:r.driver,vehicle:r.vehicle,model:r.model,income:0,months:new Set(),rows:0};x.income+=r.incomeValue||0;x.months.add(r.month);x.rows++;drivers.set(dk,x)}
-   const mk=r.month;monthlyMap.set(mk,(monthlyMap.get(mk)||0)+(r.incomeValue||0));if(!monthlyBlockMap.has(mk))monthlyBlockMap.set(mk,new Map());const bm=monthlyBlockMap.get(mk);bm.set(r.block,(bm.get(r.block)||0)+(r.incomeValue||0));
+   const mk=r.periodKey||r.month;monthlyMap.set(mk,(monthlyMap.get(mk)||0)+(r.incomeValue||0));if(!monthlyBlockMap.has(mk))monthlyBlockMap.set(mk,new Map());const bm=monthlyBlockMap.get(mk);bm.set(r.block,(bm.get(r.block)||0)+(r.incomeValue||0));
   });
   const fmt=n=>Number(n||0).toLocaleString('fa-IR');
   const vehicleRows=[...vehicles.values()].sort((a,b)=>b.income-a.income);
@@ -319,7 +365,7 @@ async function auditFullWorkbook(item){
   const driverModelGroups=groupBy(monthly,r=>(r.driver||'نامشخص')+' × '+(r.model||'نامشخص'));
   const trailerGroups=groupBy(monthly,r=>r.trailer||'نامشخص');
   const comboGroups=groupBy(monthly,r=>(r.model||'نامشخص')+' × '+(r.trailer||'نامشخص'));
-  const monthRows=monthNames.filter(m=>monthlyMap.has(m)).map(m=>({month:m,income:monthlyMap.get(m),blocks:Object.fromEntries([...(monthlyBlockMap.get(m)||new Map()).entries()])}));
+  const monthRows=[...monthlyMap.entries()].map(([m,income])=>({month:m,income,blocks:Object.fromEntries([...(monthlyBlockMap.get(m)||new Map()).entries()])}));
   const duplicateRows=sheetReports.reduce((s,x)=>s+x.blocks.reduce((a,b)=>a+b.duplicates,0),0);
   const groupTable=(title,rows)=>'<div class="panel"><h3>'+title+'</h3><div class="analysis-table"><table><thead><tr><th>گروه</th><th>درآمد کل</th><th>تعداد خودرو</th><th>تعداد راننده</th><th>ماه‌های دارای داده</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(x.key)+'</td><td><b>'+fmt(x.income)+'</b></td><td>'+x.vehicles.size+'</td><td>'+x.drivers.size+'</td><td>'+x.months.size+'</td></tr>').join('')+'</tbody></table></div></div>';
   const modelGroupTable=groupTable('درآمد به تفکیک نوع خودرو',modelGroups),driverGroupTable=groupTable('درآمد به تفکیک راننده',driverGroups),driverModelGroupTable=groupTable('درآمد راننده به تفکیک نوع خودرو',driverModelGroups),trailerGroupTable=groupTable('درآمد به تفکیک نوع یدک',trailerGroups),comboGroupTable=groupTable('درآمد به تفکیک ترکیب خودرو و یدک',comboGroups);
@@ -327,7 +373,7 @@ async function auditFullWorkbook(item){
   dashboard.innerHTML='<div class="analysis-grid"><div class="kpi"><label>خودروهای دارای درآمد ثبت‌شده</label><strong>'+fmt(vehicles.size)+'</strong><small>شناسه یکتای استخراج‌شده</small></div><div class="kpi"><label>رانندگان دارای درآمد ثبت‌شده</label><strong>'+fmt(drivers.size)+'</strong><small>نام خانوادگی یکتا</small></div><div class="kpi"><label>جمع درآمد ماهانه قابل‌شناسایی</label><strong>'+fmt(totalIncome)+'</strong><small>بدون میانگین و جمع شش‌ماهه</small></div><div class="kpi"><label>ردیف‌های دارای کلید تکراری</label><strong>'+fmt(duplicateRows)+'</strong><small>برای بازبینی؛ حذف نشده‌اند</small></div></div><div class="panel"><h3>درآمد به تفکیک ماه و بلوک اکسل</h3><div class="analysis-table"><table><thead><tr><th>ماه</th><th>بلوک اول</th><th>بلوک دوم</th><th>جمع ماه</th></tr></thead><tbody>'+monthRows.map(x=>'<tr><td>'+x.month+'</td><td>'+fmt(x.blocks[1]||0)+'</td><td>'+fmt(x.blocks[2]||0)+'</td><td><b>'+fmt(x.income)+'</b></td></tr>').join('')+'</tbody></table></div><p class="muted">بلوک‌ها بر اساس تکرار ستون شماره خودرو جدا شده‌اند، حتی اگر ستون جداکننده مقدار «۴» داشته باشد. مبالغ مطابق واحد درج‌شده در فایل اصلی هستند.</p></div>'+driverGroupTable+modelGroupTable+driverModelGroupTable+trailerGroupTable+comboGroupTable+'<div class="grid"><div class="panel"><h3>پرونده خودروها · بر اساس درآمد ثبت‌شده</h3><div class="analysis-table"><table><thead><tr><th>شماره خودرو</th><th>نوع خودرو</th><th>راننده ثبت‌شده</th><th>درآمد</th><th>ماه فعال در داده</th></tr></thead><tbody>'+vehicleRows.slice(0,100).map(x=>'<tr><td>'+escapeHtml(x.vehicle)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.driver)+'</td><td>'+fmt(x.income)+'</td><td>'+x.months.size+'</td></tr>').join('')+'</tbody></table></div></div><div class="panel"><h3>پرونده رانندگان · بر اساس درآمد ثبت‌شده</h3><div class="analysis-table"><table><thead><tr><th>نام خانوادگی</th><th>خودرو</th><th>نوع خودرو</th><th>درآمد</th><th>ماه فعال در داده</th></tr></thead><tbody>'+driverRows.slice(0,100).map(x=>'<tr><td>'+escapeHtml(x.driver)+'</td><td>'+escapeHtml(x.vehicle)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+fmt(x.income)+'</td><td>'+x.months.size+'</td></tr>').join('')+'</tbody></table></div></div></div><div class="notice">این خروجی تحلیل اولیه است. شیت‌های میانگین، جمع شش‌ماهه و کارکرد در جمع درآمد ماهانه وارد نشده‌اند. برای محاسبه بهره‌وری، مقایسه منصفانه رانندگان و تحلیل توقفات، داده مأموریت، نسل دقیق خودرو و تاریخ توقف لازم است.</div>';
   const incomePanel=document.getElementById('incomeLiveAnalysis');if(incomePanel)incomePanel.innerHTML='<div class="notice">بازه درخواستی: '+reportRange.label+' · سال شمسی هر شیت در فایل منبع مشخص نیست؛ جمع فعلی هنوز تفکیک سالانه معتبر ندارد.</div><p>جمع درآمد ماهانه قابل‌شناسایی: <b class="accent">'+fmt(totalIncome)+'</b></p><p class="muted">تعداد ماه‌های دارای داده درآمد: '+monthRows.length+' · خودرو: '+vehicles.size+' · راننده: '+drivers.size+'</p><div class="analysis-table"><table><thead><tr><th>ماه</th><th>بلوک اول</th><th>بلوک دوم</th><th>جمع</th></tr></thead><tbody>'+monthRows.map(x=>'<tr><td>'+x.month+'</td><td>'+fmt(x.blocks[1]||0)+'</td><td>'+fmt(x.blocks[2]||0)+'</td><td><b>'+fmt(x.income)+'</b></td></tr>').join('')+'</tbody></table></div>';
   const notice=document.getElementById('dashboardDataNotice');if(notice)notice.textContent='تحلیل محلی از فایل «'+item.name+'» انجام شده است. این داده‌ها فقط در همین مرورگر ذخیره می‌شوند و هنوز توقفات و تعمیرات در منبع موجود نیست.';
-  const analysis={algorithmVersion:7,reportRange,yearAssignmentStatus:'نامشخص؛ سال شمسی در نام شیت‌ها یا ستون‌های شناسایی‌شده ثبت نشده است',createdAt:new Date().toISOString(),records,monthly:monthRows,monthlyBlockMap:Object.fromEntries([...monthlyBlockMap.entries()].map(([m,v])=>[m,Object.fromEntries(v)])),vehicleRows:vehicleRows.map(x=>({...x,months:[...x.months]})),driverRows:driverRows.map(x=>({...x,months:[...x.months]})),totalIncome,duplicateRows,sheetReports};
+  const analysis={algorithmVersion:8,reportRange,yearAssignmentStatus:'بخشی مستند از عنوان شیت و بخشی استنباطی از توالی گزارش‌ها',createdAt:new Date().toISOString(),records,monthly:monthRows,monthlyBlockMap:Object.fromEntries([...monthlyBlockMap.entries()].map(([m,v])=>[m,Object.fromEntries(v)])),vehicleRows:vehicleRows.map(x=>({...x,months:[...x.months]})),driverRows:driverRows.map(x=>({...x,months:[...x.months]})),totalIncome,duplicateRows,sheetReports};
   item.analysis=analysis;
   renderDashboardFromAnalysis(analysis,item.name);
   const dbReq=indexedDB.open('orbitaFleetData',1);dbReq.onsuccess=()=>{const db=dbReq.result,tx=db.transaction('imports','readwrite');tx.objectStore('imports').put(item)};
