@@ -169,13 +169,13 @@ function renderDashboardFromAnalysis(analysis,sourceName){
   const dg=driverMap.get(d);dg.income+=Number(r.incomeValue||0);dg.months.add(r.periodKey||r.month);
  });
  const models=[...modelMap.values()].sort((a,b)=>b.income-a.income);
- // Fair provisional benchmark: compare each truck only with the same model + trailer in the same month.
- // Require at least 3 trucks in the peer group; do not score records with missing trailer data.
+ // Trailer-only benchmark: compare vehicles using the same trailer in the same month; tractor model is excluded.
+ // Require at least 3 unique vehicles in each trailer/month peer group.
  const cohorts=new Map();
  valid.forEach(r=>{
   const trailer=r.trailer||'';
   if(!r.driver||!r.model||!trailer||trailer==='نامشخص'||trailer==='تعارض در منبع')return;
-  const key=(r.periodKey||r.month)+'|'+r.model+'|'+trailer;
+  const key=(r.periodKey||r.month)+'|'+trailer;
   if(!cohorts.has(key))cohorts.set(key,[]);
   cohorts.get(key).push(r);
  });
@@ -209,7 +209,7 @@ function renderDashboardFromAnalysis(analysis,sourceName){
  const trailerTable=trailerRows.map(x=>'<tr><td>'+escapeHtml(x.name)+'</td><td>'+fmt(x.vehicles.size)+'</td><td>'+fmt(x.rows)+'</td><td><b>'+bn(x.income)+'</b></td><td>'+bn(x.income/Math.max(1,x.rows))+'</td></tr>').join('');
  const monthRows=months.map(x=>'<tr><td>'+escapeHtml(x.month)+'</td><td>'+bn(x.income)+'</td></tr>').join('');
  const modelRows=models.map(x=>'<tr><td>'+escapeHtml(x.name)+'</td><td>'+x.vehicles.size.toLocaleString('fa-IR')+'</td><td>'+fmt(x.rows)+'</td><td><b>'+bn(x.income)+'</b></td><td>'+bn(x.income/Math.max(1,x.rows))+'</td></tr>').join('');
- const scoreTable=scoreRows.map(x=>'<tr><td>'+escapeHtml(x.driver)+'</td><td>'+escapeHtml(x.vehicle)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.trailer)+'</td><td><b>'+x.index.toLocaleString('fa-IR',{maximumFractionDigits:1})+'</b></td><td>'+x.peerMonths.size.toLocaleString('fa-IR')+'</td></tr>').join('');
+ const scoreTable=scoreRows.length?scoreRows.map(x=>'<tr><td>'+escapeHtml(x.driver)+'</td><td>'+escapeHtml(x.vehicle)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.trailer)+'</td><td><b>'+x.index.toLocaleString('fa-IR',{maximumFractionDigits:1})+'</b></td><td>'+x.peerMonths.size.toLocaleString('fa-IR')+'</td></tr>').join(''):'<tr><td colspan="6">فعلاً گروه هم‌نوع یدک با حداقل ۳ خودرو در یک ماه پیدا نشد؛ با ورود داده یدک/ماه بیشتر، مقایسه تکمیل می‌شود.</td></tr>';
  const cards=document.querySelectorAll('#dashboard .kpis .kpi');
  cards.forEach(card=>{
   const label=card.querySelector('label')?.textContent||'',value=card.querySelector('strong'),small=card.querySelector('small');
@@ -234,7 +234,7 @@ function renderDashboardFromAnalysis(analysis,sourceName){
   '<div class="panel"><h3>روند درآمد ماهانه</h3><div class="analysis-table fleet-scroll"><table><thead><tr><th>ماه</th><th>درآمد (میلیارد ریال)</th></tr></thead><tbody>'+monthRows+'</tbody></table></div></div>'+
   '<div class="panel"><h3>درآمد به تفکیک نوع خودرو</h3><p class="muted">میانگین هر رکورد ماهانه، نه درآمد روزانه یا سود خالص.</p><div class="analysis-table fleet-scroll"><table><thead><tr><th>مدل خودرو</th><th>تعداد خودرو</th><th>رکورد ماهانه</th><th>جمع درآمد</th><th>میانگین رکورد</th></tr></thead><tbody>'+modelRows+'</tbody></table></div></div>'+
   '<div class="panel"><h3>مقایسه مستقل انواع یدک</h3><p class="muted">در این مقایسه مدل کشنده اصلاً لحاظ نمی‌شود؛ فقط رکوردهایی با نوع یدک قابل اتکا وارد شده‌اند.</p><div class="analysis-table fleet-scroll"><table><thead><tr><th>نوع یدک</th><th>خودرو یکتا</th><th>رکورد</th><th>جمع درآمد</th><th>میانگین هر رکورد</th></tr></thead><tbody>'+trailerTable+'</tbody></table></div><p class="muted">پوشش این جدول: '+fmt(trailerRows.reduce((a,x)=>a+x.rows,0))+' رکورد از '+fmt(valid.length)+' رکورد معتبر؛ درآمد این جدول '+bn(trailerTotal)+' میلیارد ریال است. یدک‌های نامشخص حذف شده‌اند.</p></div>'+
-  '<div class="panel"><h3>مقایسه راننده و ترکیب عملیاتی · آزمایشی</h3><p>فقط خودروهای هم‌مدل و هم‌نوع یدک در همان ماه مقایسه می‌شوند. شاخص ۱۰۰ برابر میانه هم‌رده‌هاست؛ گروه کمتر از ۳ خودرو امتیاز نمی‌گیرد.</p><div class="notice">نوع یدک در فایل مرجع مقطعی ثبت شده و برای همه ماه‌ها قطعی نیست؛ '+fmt(missingTrailer)+' رکورد یدک قابل اتکا ندارند و وارد این مقایسه نشده‌اند. برای پیلسان نیز فعلاً داده یدک مرجع کافی وجود ندارد.</div><div class="analysis-table fleet-scroll"><table><thead><tr><th>راننده</th><th>پلاک</th><th>مدل</th><th>یدک مرجع</th><th>شاخص</th><th>ماه‌ها</th></tr></thead><tbody>'+scoreTable+'</tbody></table></div><p class="muted">این شاخص غربالگری اولیه است؛ مسیر، تناژ، روز فعال، نرخ بار و هزینه‌ها هنوز کنترل نشده‌اند و نباید مبنای ارزیابی قطعی راننده قرار گیرد.</p></div>'+
+  '<div class="panel"><h3>مقایسه رانندگان بر اساس نوع یدک</h3><p>مبنای مقایسه فقط نوع یدک و ماه گزارش است؛ مدل کشنده در محاسبه شاخص وارد نمی‌شود. شاخص ۱۰۰ یعنی برابر با میانه درآمد رکوردهای همان نوع یدک در همان ماه. گروه‌های کمتر از ۳ خودرو امتیاز نمی‌گیرند.</p><div class="notice">از '+fmt(valid.length)+' رکورد معتبر، '+fmt(missingTrailer)+' رکورد نوع یدک قابل اتکا ندارند و کنار گذاشته شده‌اند. مدل خودرو فقط برای شناسایی نمایش داده می‌شود و در امتیاز دخالت ندارد.</div><div class="analysis-table fleet-scroll"><table><thead><tr><th>راننده</th><th>پلاک</th><th>مدل</th><th>یدک مرجع</th><th>شاخص</th><th>ماه‌ها</th></tr></thead><tbody>'+scoreTable+'</tbody></table></div><p class="muted">این شاخص غربالگری اولیه است؛ مسیر، تناژ، روز فعال، نرخ بار و هزینه‌ها هنوز کنترل نشده‌اند و نباید مبنای ارزیابی قطعی راننده قرار گیرد.</p></div>'+
   '<div class="panel wide"><h3>روش محاسبه و محدودیت‌ها</h3><p class="muted">درآمد هر رکورد از مبلغ ثبت‌شده همان خودرو در شیت ماهانه استخراج شده است. میانگین هر رکورد، جمع درآمد تقسیم بر تعداد رکوردهای معتبر است؛ نه درآمد روزانه، سفر یا سود خالص. بلوک‌های چپ و راست اکسل فقط چیدمان صفحه بوده‌اند و شاخص عملیاتی نیستند. شیت شش‌ماهه فقط برای کنترل صحت استفاده می‌شود و دوباره به جمع درآمد اضافه نشده است.</p></div></div>'+
   '<div class="notice">توقفات، تعمیرات، سود خالص، درآمد به ازای مأموریت و بهره‌وری کیلومتری از این فایل به‌تنهایی قابل محاسبه نیستند. ارقام فقط به رکوردهای معتبر فایل وابسته‌اند.</div>';
  }
