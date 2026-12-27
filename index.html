@@ -68,7 +68,7 @@ main{padding:26px;max-width:1600px;width:100%;margin:auto}.page-head{display:fle
 <div id="qualityReport" class="quality-report"></div>
 <div class="import-actions"><button id="confirmImport" class="btn" disabled>تأیید و ثبت اطلاعات</button><button id="clearSelection" class="secondary-btn" type="button">لغو فایل انتخابی</button></div>
 </div>
-<div class="panel" style="margin-top:14px"><div class="table-head"><h3>تاریخچه بارگذاری‌ها</h3><span class="muted">سوابق ذخیره‌شده در همین مرورگر</span></div><div id="importHistory" class="placeholder">هنوز فایلی ثبت نشده است.</div></div></section>
+<div class="panel" style="margin-top:14px"><div class="table-head"><h3>تاریخچه بارگذاری‌ها</h3><span class="muted">سوابق ذخیره‌شده در همین مرورگر</span></div><div id="importHistory" class="placeholder">هنوز فایلی ثبت نشده است.</div></div><div class="panel" id="savedStructure" style="margin-top:14px;display:none"><div class="table-head"><h3>ساختار فایل ثبت‌شده</h3><span class="muted" id="savedStructureName"></span></div><div id="savedStructureBody"></div></div></section>
 </main></div>
 <script>
 function showView(id){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===id));window.scrollTo({top:0,behavior:'smooth'})}
@@ -124,8 +124,24 @@ document.getElementById('confirmImport').addEventListener('click',()=>{
 });
 document.getElementById('clearSelection').addEventListener('click',()=>{workbookData=null;fileInput.value='';document.getElementById('confirmImport').disabled=true;document.getElementById('fileSummary').style.display='none';document.getElementById('sheetTabs').innerHTML='';document.getElementById('previewWrap').style.display='none';document.getElementById('qualityReport').innerHTML='';setStatus('فایل انتخابی لغو شد.',false)});
 function loadHistory(){
- const req=indexedDB.open('orbitaFleetData',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').getAll();get.onsuccess=()=>{const items=get.result||[],el=document.getElementById('importHistory');if(!items.length){el.className='placeholder';el.textContent='هنوز فایلی ثبت نشده است.';return}el.className='';el.innerHTML=items.sort((a,b)=>b.id-a.id).map(x=>'<div class="history-row"><span><b>'+escapeHtml(x.name)+'</b><br><span class="muted">'+new Date(x.createdAt).toLocaleString('fa-IR')+' · '+x.sheets.length+' شیت</span></span><span class="muted">ثبت محلی · '+(x.size/1024/1024).toFixed(2)+' MB</span></div>').join('')}}
+ const req=indexedDB.open('orbitaFleetData',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').getAll();get.onsuccess=()=>{const items=get.result||[],el=document.getElementById('importHistory');if(!items.length){el.className='placeholder';el.textContent='هنوز فایلی ثبت نشده است.';return}el.className='';el.innerHTML=items.sort((a,b)=>b.id-a.id).map(x=>'<div class="history-row"><span><b>'+escapeHtml(x.name)+'</b><br><span class="muted">'+new Date(x.createdAt).toLocaleString('fa-IR')+' · '+x.sheets.length+' شیت</span></span><span><span class="muted">ثبت محلی · '+(x.size/1024/1024).toFixed(2)+' MB</span><br><button class="secondary-btn" type="button" data-inspect="'+x.id+'" style="margin-top:7px">بررسی شیت‌ها و ستون‌ها</button></span></div>').join('')}}
 }
+
+document.getElementById('importHistory').addEventListener('click',e=>{
+ const b=e.target.closest('[data-inspect]');if(!b)return;
+ const id=Number(b.dataset.inspect),req=indexedDB.open('orbitaFleetData',1);
+ req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').get(id);
+ get.onsuccess=()=>{const item=get.result;if(!item)return;
+  document.getElementById('savedStructure').style.display='block';
+  document.getElementById('savedStructureName').textContent=item.name;
+  document.getElementById('savedStructureBody').innerHTML=item.sheets.map((sh,i)=>{
+   const rows=sh.rows||[],headers=rows[0]||[],sample=rows.slice(1,4);
+   return '<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(sh.name)+'</b><p class="muted">تعداد ردیف‌های داده: '+Math.max(0,rows.length-1).toLocaleString('fa-IR')+' · تعداد ستون‌ها: '+headers.length.toLocaleString('fa-IR')+'</p><p><b>نام ستون‌ها:</b> '+(headers.length?headers.map(h=>'<span class="tag" style="display:inline-block;margin:3px">'+escapeHtml(h||'ستون بدون نام')+'</span>').join(''):'در این شیت عنوان ستون شناسایی نشد.')+'</p><div style="overflow:auto"><table><thead><tr>'+headers.map(h=>'<th>'+escapeHtml(h)+'</th>').join('')+'</tr></thead><tbody>'+sample.map(r=>'<tr>'+headers.map((_,j)=>'<td>'+escapeHtml(r[j]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
+  }).join('');
+  document.getElementById('savedStructure').scrollIntoView({behavior:'smooth',block:'start'});
+ };
+ };
+});
 loadHistory();
 </script>
 </body></html>
