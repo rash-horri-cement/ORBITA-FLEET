@@ -135,9 +135,11 @@ document.getElementById('importHistory').addEventListener('click',e=>{
   document.getElementById('savedStructure').style.display='block';
   document.getElementById('savedStructureName').textContent=item.name;
   document.getElementById('savedStructureBody').innerHTML=item.sheets.map((sh,i)=>{
-   const rows=sh.rows||[],headers=rows[0]||[],sample=rows.slice(1,4);
-   return '<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(sh.name)+'</b><p class="muted">تعداد ردیف‌های داده: '+Math.max(0,rows.length-1).toLocaleString('fa-IR')+' · تعداد ستون‌ها: '+headers.length.toLocaleString('fa-IR')+'</p><p><b>نام ستون‌ها:</b> '+(headers.length?headers.map(h=>'<span class="tag" style="display:inline-block;margin:3px">'+escapeHtml(h||'ستون بدون نام')+'</span>').join(''):'در این شیت عنوان ستون شناسایی نشد.')+'</p><div style="overflow:auto"><table><thead><tr>'+headers.map(h=>'<th>'+escapeHtml(h)+'</th>').join('')+'</tr></thead><tbody>'+sample.map(r=>'<tr>'+headers.map((_,j)=>'<td>'+escapeHtml(r[j]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
+   const rows=sh.rows||[],headers=rows[0]||[];
+   return '<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(sh.name)+'</b><p class="muted">تعداد ردیف‌های داده: '+Math.max(0,rows.length-1).toLocaleString('fa-IR')+' · تعداد ستون‌ها: '+headers.length.toLocaleString('fa-IR')+'</p><p><b>نام ستون‌ها:</b> '+(headers.length?headers.map(h=>'<span class="tag" style="display:inline-block;margin:3px">'+escapeHtml(h||'ستون بدون نام')+'</span>').join(''):'در این شیت عنوان ستون شناسایی نشد.')+'</p></div>';
   }).join('');
+  const report={fileName:item.name,registeredAt:item.createdAt,sheets:item.sheets.map(sh=>({sheetName:sh.name,dataRowCount:Math.max(0,(sh.rows||[]).length-1),columnCount:((sh.rows||[])[0]||[]).length,columns:((sh.rows||[])[0]||[]).map((h,i)=>({index:i+1,name:String(h??'').trim()||'ستون بدون نام'}))}))};
+  const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ORBITA-FLEET-ساختار-اکسل.json';a.click();URL.revokeObjectURL(url);
   document.getElementById('savedStructure').scrollIntoView({behavior:'smooth',block:'start'});
  };
  };
