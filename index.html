@@ -317,7 +317,7 @@ async function auditFullWorkbook(item){
      if(!rec.vehicle&&!rec.driver)continue;
      const k=norm(rec.vehicle)+'|'+norm(rec.driver);if(keys.has(k)&&k!=='|')dup++;keys.add(k);
      rec.incomeValue=number(rec.income);rec.workValue=number(rec.work);rec.totalValue=number(rec.total);
-     if(exactMonth&&norm(wsName).includes('کارکرد')&&rec.incomeValue===null)rec.incomeValue=rec.workValue;
+     if(norm(wsName).includes('کارکرد')&&rec.incomeValue===null)rec.incomeValue=rec.workValue;
      rec.sheetCategory=norm(wsName).includes('میانگین')?'میانگین دوره‌ای':(norm(wsName).includes('6ماهه')||norm(wsName).includes('۶ماهه')?'تجمیعی شش‌ماهه':(norm(wsName).includes('کارکرد')?'کارکرد':'بررسی نام شیت'));
      const cleanSheetName=norm(wsName.replace(/\s*\(\d+\)\s*/g,''));
    const exactMonth=monthNames.find(m=>cleanSheetName.includes(norm(m)));
