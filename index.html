@@ -321,7 +321,7 @@ async function auditFullWorkbook(item){
      const exactMonth=monthNames.find(m=>norm(m)===norm(wsName.replace(/\s*\(\d+\)\s*/g,'')));
      rec.month=exactMonth||'';
      const titleText=String((rows.slice(0,hi).flat().join(' ')||''));
-     const titleYear=(titleText.match(/14\\d{2}/)||[])[0]||'';
+     const titleYear=(titleText.match(/14\d{2}/)||[])[0]||'';
      const sheetNorm=norm(wsName);
      const inferred1404=['کارکردآبان','کارکردآذر','دی','بهمن','اسفند2'].includes(sheetNorm);
      rec.year=titleYear||(inferred1404?'1404':(['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان'].some(m=>sheetNorm===norm(m))?'1405':''));
