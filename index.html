@@ -68,7 +68,7 @@ main{padding:26px;max-width:1600px;width:100%;margin:auto}.page-head{display:fle
 <div id="qualityReport" class="quality-report"></div>
 <div class="import-actions"><button id="confirmImport" class="btn" disabled>تأیید و ثبت اطلاعات</button><button id="clearSelection" class="secondary-btn" type="button">لغو فایل انتخابی</button></div>
 </div>
-<div class="panel" style="margin-top:14px"><div class="table-head"><h3>تاریخچه بارگذاری‌ها</h3><span class="muted">سوابق ذخیره‌شده در همین مرورگر</span></div><div id="importHistory" class="placeholder">هنوز فایلی ثبت نشده است.</div></div><div class="panel" id="savedStructure" style="margin-top:14px;display:none"><div class="table-head"><h3>ساختار فایل ثبت‌شده</h3><span class="muted" id="savedStructureName"></span></div><div id="savedStructureBody"></div></div></section>
+<div class="panel" style="margin-top:14px"><div class="table-head"><h3>تاریخچه بارگذاری‌ها</h3><span class="muted">سوابق ذخیره‌شده در همین مرورگر</span></div><div id="importHistory" class="placeholder">هنوز فایلی ثبت نشده است.</div></div><div class="panel" id="savedStructure" style="margin-top:14px;display:none"><div class="table-head"><h3>ساختار فایل ثبت‌شده</h3><span class="muted" id="savedStructureName"></span><button class="secondary-btn" id="copyStructureReport" type="button">کپی گزارش برای ارسال</button></div><p class="muted" style="margin:8px 0">با این دکمه فقط نام شیت‌ها و ستون‌ها کپی می‌شود؛ هیچ ردیف اطلاعاتی از رانندگان یا مبالغ کپی نخواهد شد.</p><div id="savedStructureBody"></div></div></section>
 </main></div>
 <script>
 function showView(id){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===id));window.scrollTo({top:0,behavior:'smooth'})}
@@ -166,10 +166,15 @@ document.getElementById('importHistory').addEventListener('click',e=>{
   ];
   const classifyHeader=h=>{const n=normalizeHeader(h);for(const r of rules)if(r.keys.some(k=>n.includes(normalizeHeader(k))))return r.name;return 'نیازمند بررسی'};
   const sheetType=headers=>{const cats=headers.map(classifyHeader);const count=x=>cats.filter(v=>v===x).length; if(count('درآمد / کرایه')&& (count('نام راننده')||count('شناسه / پلاک خودرو')))return 'احتمالاً اطلاعات درآمد و مأموریت';if(count('توقف / خرابی'))return 'احتمالاً سوابق توقفات';if(count('تعمیرات / قطعات')||count('هزینه تعمیرات'))return 'احتمالاً سوابق تعمیرات';if(count('مدل / تیپ / نسل خودرو')||count('شناسه / پلاک خودرو'))return 'احتمالاً فهرست خودروها';if(count('نام راننده')||count('شناسه راننده'))return 'احتمالاً فهرست رانندگان';return 'نوع شیت هنوز مشخص نیست'};
+  let structureReport='گزارش ساختار فایل: '+item.name+'\\n';
   document.getElementById('savedStructureBody').innerHTML=item.sheets.map((sh,i)=>{
    const rows=sh.rows||[],hi=detectHeaderRow(rows),headers=rows[hi]||[],cats=headers.map(classifyHeader),recognized=cats.filter(x=>x!=='نیازمند بررسی').length;
+   structureReport+='\\nشیت: '+sh.name+'\\nردیف عنوان احتمالی: '+(hi+1)+'\\nتعداد ستون‌ها: '+headers.length+'\\nنوع احتمالی: '+sheetType(headers)+'\\n';
+   headers.forEach((h,j)=>{structureReport+='- '+(h||'ستون بدون نام')+' => '+cats[j]+'\\n';});
    return '<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(sh.name)+'</b><p class="muted">ردیف عنوان احتمالی: '+(hi+1).toLocaleString('fa-IR')+' · تعداد ردیف‌های داده: '+Math.max(0,rows.length-hi-1).toLocaleString('fa-IR')+' · تعداد ستون‌ها: '+headers.length.toLocaleString('fa-IR')+'</p><p><span class="tag">'+escapeHtml(sheetType(headers))+'</span> <span class="muted">ستون‌های شناسایی‌شده: '+recognized+' از '+headers.length+'</span></p><div style="overflow:auto"><table><thead><tr><th>نام ستون در اکسل</th><th>دسته‌بندی پیشنهادی سامانه</th></tr></thead><tbody>'+headers.map((h,j)=>'<tr><td>'+escapeHtml(h||'ستون بدون نام')+'</td><td>'+ (cats[j]==='نیازمند بررسی'?'<span class="muted">نیازمند بررسی دستی</span>':'<b>'+escapeHtml(cats[j])+'</b>')+'</td></tr>').join('')+'</tbody></table></div></div>';
   }).join('');
+  const copyBtn=document.getElementById('copyStructureReport');
+  copyBtn.onclick=async()=>{try{await navigator.clipboard.writeText(structureReport);copyBtn.textContent='گزارش کپی شد؛ اینجا جای‌گذاری کن';}catch(err){const ta=document.createElement('textarea');ta.value=structureReport;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();copyBtn.textContent='گزارش کپی شد؛ اینجا جای‌گذاری کن';}};
   document.getElementById('savedStructure').scrollIntoView({behavior:'smooth',block:'start'});
  };
  };
