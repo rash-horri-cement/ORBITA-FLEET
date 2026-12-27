@@ -315,6 +315,7 @@ async function auditFullWorkbook(item){
      const row=rows[ri]||[];if(!cols.some(z=>String(row[z.i]??'').trim()))continue;
      const rec={sheet:wsName,block:bi+1,row:ri+1,vehicle:'',driver:'',model:'',trailer:'',income:'',work:'',average:'',total:''};
      cols.forEach(z=>{if(z.type!=='other'&&z.type!=='row')rec[z.type]=String(row[z.i]??'').trim()});
+     if(['شمارهخودرو','نوعخودرو','نامخانوادگی'].includes(norm(rec.vehicle))||['شمارهخودرو','نوعخودرو','نامخانوادگی'].includes(norm(rec.model))||norm(rec.driver)==='نامخانوادگی')continue;
      if(!rec.vehicle&&!rec.driver)continue;
      const k=norm(rec.vehicle)+'|'+norm(rec.driver);if(keys.has(k)&&k!=='|')dup++;keys.add(k);
      rec.incomeValue=number(rec.income);rec.workValue=number(rec.work);rec.totalValue=number(rec.total);
