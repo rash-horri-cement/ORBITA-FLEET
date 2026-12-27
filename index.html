@@ -152,7 +152,7 @@ async function auditFullWorkbook(item){
   const wb=XLSX.read(await item.fileBlob.arrayBuffer(),{type:'array',cellDates:true});
   const norm=s=>String(s??'').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u200c\s_\-./()]/g,'').trim();
   const keyType=h=>{let n=norm(h);if(n.includes('شمارهخودرو')||n.includes('پلاک')||n.includes('کدخودرو'))return'vehicle';if(n.includes('نامخانوادگی')||n==='راننده')return'driver';if(n.includes('نوعخودرو')||n.includes('مدلخودرو'))return'model';if(n.includes('نوعیدک')||n.includes('تریلر')||n==='یدک')return'trailer';if(n.includes('درآمد')||n.includes('کرایه'))return'income';if(n.includes('کارکرد'))return'work';if(n.includes('میانگین'))return'average';if(n.includes('جمعکل')||n==='جمع')return'total';if(n==='ردیف'||n==='رديف')return'row';return'other'};
-  const reports=[];
+  const reports=[];const flatRows=[];
   for(const wsName of wb.SheetNames){
    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wsName],{header:1,defval:'',raw:false});
    const hi=detectHeaderRow(rows.slice(0,50)),head=rows[hi]||[];
@@ -166,7 +166,7 @@ async function auditFullWorkbook(item){
      const row=rows[ri]||[];if(!cols.some(z=>String(row[z.i]??'').trim()))continue;
      const rec={};cols.forEach(z=>{if(z.type!=='other')rec[z.type]=String(row[z.i]??'').trim()});
      if(!rec.vehicle&&!rec.driver)continue;
-     rec._row=ri+1;rec._key=norm(rec.vehicle)+'|'+norm(rec.driver);records.push(rec);
+     rec._row=ri+1;rec._key=norm(rec.vehicle)+'|'+norm(rec.driver);records.push(rec);flatRows.push({sheet:wsName,block:bi+1,row:ri+1,vehicle:rec.vehicle||'',driver:rec.driver||'',model:rec.model||'',trailer:rec.trailer||'',income:rec.income||'',work:rec.work||'',average:rec.average||'',total:rec.total||''});
     }
     return {index:bi+1,columns:cols,records};
    });
@@ -183,6 +183,9 @@ async function auditFullWorkbook(item){
   let html='<div class="notice">تحلیل روی فایل اصلی و تمام ردیف‌های قابل‌خواندن انجام شد. هیچ رکوردی حذف یا ادغام نهایی نشده است.</div><div class="quality-report"><div class="quality-item">تعداد شیت‌های خوانده‌شده<b>'+reports.length+'</b></div><div class="quality-item">مجموع ردیف‌های اکسل<b>'+reports.reduce((s,r)=>s+r.rows,0).toLocaleString('fa-IR')+'</b></div><div class="quality-item">شیت‌های دارای چند بلوک<b>'+reports.filter(r=>r.blocks.length>1).length+'</b></div></div>';
   reports.forEach(r=>{html+='<div style="padding:13px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(r.name)+'</b><p class="muted">ردیف عنوان: '+r.header+' · بلوک‌های قابل تحلیل: '+r.blocks.length+' · کلیدهای تکراری خودرو/راننده: '+r.duplicateKeys+'</p>';if(!r.blocks.length)html+='<p class="muted">بلوک قابل اتکا پیدا نشد؛ سربرگ یا ساختار نیازمند بررسی است.</p>';r.blocks.forEach(bl=>{html+='<p>بلوک '+bl.index+': '+bl.records.length.toLocaleString('fa-IR')+' رکورد · ستون‌ها: '+bl.columns.map(z=>escapeHtml(z.h)).join('، ')+'</p>'});r.overlap.forEach(o=>{html+='<p class="muted">مقایسه بلوک '+o.a+' و '+o.b+': '+o.same+' همسان · '+o.conflict+' مورد با کلید یکسان و مقادیر متفاوت · '+o.unique+' مورد بدون همتای مستقیم.</p>'});html+='</div>'});
   html+='<p class="notice">توجه: تا زمان تأیید ساختار، ادغام قطعی و جمع درآمد انجام نمی‌شود تا از دوباره‌شماری جلوگیری شود.</p>';body.innerHTML=html;const cp=document.createElement('button');cp.className='secondary-btn';cp.type='button';cp.textContent='کپی نتیجه تحلیل';cp.style.margin='8px 0';cp.onclick=async()=>{try{await navigator.clipboard.writeText(body.innerText);cp.textContent='نتیجه کپی شد؛ اینجا جای‌گذاری کن'}catch(e){const ta=document.createElement('textarea');ta.value=body.innerText;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();cp.textContent='نتیجه کپی شد؛ اینجا جای‌گذاری کن'}};body.prepend(cp);
+  const ex=document.createElement('button');ex.className='primary-btn';ex.type='button';ex.textContent='خروجی اکسلِ ردیف‌های استخراج‌شده (بدون ادغام)';ex.style.margin='8px 6px';
+  ex.onclick=()=>{const cols=['sheet','block','row','vehicle','driver','model','trailer','income','work','average','total'];const labels=['نام شیت','بلوک','ردیف اصلی','شماره خودرو','نام خانوادگی راننده','نوع خودرو','نوع یدک','درآمد','کارکرد','میانگین','جمع کل'];const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv='\\uFEFF'+[labels,...flatRows.map(r=>cols.map(k=>r[k]))].map(row=>row.map(esc).join(',')).join('\\r\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ORBITA-FLEET-extracted-rows.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)};
+  body.appendChild(ex);
  }catch(err){body.innerHTML='<div class="notice">تحلیل کامل انجام نشد: '+escapeHtml(err.message||err)+'</div>'}
 }
 document.getElementById('importHistory').addEventListener('click',e=>{
