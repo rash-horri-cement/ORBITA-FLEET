@@ -161,7 +161,7 @@ function renderDashboardFromAnalysis(analysis,sourceName){
  const comparisonStartKey='1404/11';
  const comparisonRecords=valid.filter(r=>r.periodKey&&String(r.periodKey)>=comparisonStartKey);
  const vehicleSet=new Set(valid.map(r=>String(r.vehicle).trim()));
- const driverSet=new Set(valid.map(r=>String(r.driver).trim()));
+ const driverSet=new Set(comparisonRecords.map(r=>String(r.driver).trim()));
  const total=valid.reduce((a,r)=>a+Number(r.incomeValue||0),0);
  const modelMap=new Map(),driverMap=new Map();
  valid.forEach(r=>{
@@ -396,7 +396,7 @@ async function auditFullWorkbook(item){
   monthly.forEach(r=>{
    const vk=norm(r.vehicle),dk=norm(r.driver),key=vk+'|'+dk;
    if(vk){let x=vehicles.get(vk)||{vehicle:r.vehicle,model:r.model,driver:r.driver,income:0,months:new Set(),rows:0};x.income+=r.incomeValue||0;x.months.add(r.month);x.rows++;if(!x.model&&r.model)x.model=r.model;if(!x.driver&&r.driver)x.driver=r.driver;vehicles.set(vk,x)}
-   if(dk){let x=drivers.get(dk)||{driver:r.driver,vehicle:r.vehicle,model:r.model,income:0,months:new Set(),rows:0};x.income+=r.incomeValue||0;x.months.add(r.month);x.rows++;drivers.set(dk,x)}
+   if(dk&&r.periodKey&&String(r.periodKey)>='1404/11'){let x=drivers.get(dk)||{driver:r.driver,vehicle:r.vehicle,model:r.model,income:0,months:new Set(),rows:0};x.income+=r.incomeValue||0;x.months.add(r.month);x.rows++;drivers.set(dk,x)}
    const mk=r.periodKey||r.month;monthlyMap.set(mk,(monthlyMap.get(mk)||0)+(r.incomeValue||0));if(!monthlyBlockMap.has(mk))monthlyBlockMap.set(mk,new Map());const bm=monthlyBlockMap.get(mk);bm.set(r.block,(bm.get(r.block)||0)+(r.incomeValue||0));
   });
   const fmt=n=>Number(n||0).toLocaleString('fa-IR');
