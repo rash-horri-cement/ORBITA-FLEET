@@ -136,17 +136,17 @@ document.getElementById('importHistory').addEventListener('click',e=>{
   document.getElementById('savedStructureName').textContent=item.name;
   const normalizeHeader=v=>String(v??'').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\s_\-./\\()]+/g,'').replace(/[آأإ]/g,'ا').trim();
   const rules=[
-   {name:'شناسه / پلاک خودرو',keys:['پلاک','شمارهپلاک','کدخودرو','شناسهخودرو','خودرو','ماشین','truckid','vehicleid','plate','registration']},
-   {name:'مدل / تیپ / نسل خودرو',keys:['مدلخودرو','نوعخودرو','تیپخودرو','نسلخودرو','سازنده','برندخودرو','کامیون','اکسور','پیلسان','model','vehiclemodel','generation','trucktype']},
-   {name:'نام راننده',keys:['نامراننده','راننده','نامو نامخانوادگی','drivername','driver']},
+   {name:'شناسه / پلاک خودرو',keys:['پلاک','شمارهپلاک','کدخودرو','شناسهخودرو','vehicleid','truckid','plate','registration']},
+   {name:'مدل / تیپ / نسل خودرو',keys:['مدلخودرو','نوعخودرو','تیپخودرو','نسلخودرو','سازنده','برندخودرو','اکسور','پیلسان','vehiclemodel','generation','trucktype','model']},
    {name:'شناسه راننده',keys:['کدراننده','شمارهپرسنلی','شناسه‌راننده','driverid','personnelid']},
+   {name:'نام راننده',keys:['نامراننده','راننده','drivername','driver']},
+   {name:'هزینه تعمیرات',keys:['هزین','مبلغتعمیر','هزینهقطعه','هزینهسرویس','repaircost','maintenancecost']},
+   {name:'توقف / خرابی',keys:['مدتتوقف','علتتوقف','تاریخشروع','تاریخپایان','زمانتوقف','توقف','خرابی','downtime','breakdown','stop']},
+   {name:'تعمیرات / قطعات',keys:['شرحخرابی','شرح تعمیر','تعمیر','سرویس','قطعه','maintenance','repair','service','part']},
    {name:'درآمد / کرایه',keys:['درآمد','کرایه','مبلغبار','مبلغحمل','فروش','درآمدناخالص','income','revenue','freight','fare','amount']},
-   {name:'تاریخ مأموریت / درآمد',keys:['تاریخ','روز','ماه','سال','تاریخبارگیری','تاریخ تخلیه','تاریخماموریت','date','month','year']},
-   {name:'مسیر / مبدأ / مقصد',keys:['مسیر','مبدا','مبدأ','مقصد','شهرمبدا','شهدمقصد','route','origin','destination']},
+   {name:'مسیر / مبدأ / مقصد',keys:['مسیر','مبدا','مبدأ','مقصد','شهرمبدا','شهرمقصد','route','origin','destination']},
    {name:'تعداد / حجم مأموریت',keys:['تعدادسفر','تعدادبار','تناژ','وزن','مقدار','کیلومتر','کارکرد','tripcount','tonnage','distance','quantity']},
-   {name:'توقف / خرابی',keys:['توقف','مدتتوقف','علتتوقف','خرابی','تاریخشروع','تاریخپایان','زمانتوقف','downtime','breakdown','stop']},
-   {name:'تعمیرات / قطعات',keys:['تعمیر','سرویس','قطعه','شرحخرابی','شرح تعمیر','maintenance','repair','service','part']},
-   {name:'هزینه تعمیرات',keys:['هزین','مبلغتعمیر','هزینهقطعه','هزینهسرویس','repaircost','maintenancecost','cost']},
+   {name:'تاریخ مأموریت / درآمد',keys:['تاریخ','روز','ماه','سال','date','month','year']},
    {name:'وضعیت / آماده‌به‌کاری',keys:['وضعیت','آمادهبهکار','فعال','غیرفعال','status','availability']}
   ];
   const classifyHeader=h=>{const n=normalizeHeader(h);for(const r of rules)if(r.keys.some(k=>n.includes(normalizeHeader(k))))return r.name;return 'نیازمند بررسی'};
