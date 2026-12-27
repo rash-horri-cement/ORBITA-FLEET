@@ -174,7 +174,7 @@ function renderDashboardFromAnalysis(analysis,sourceName){
  const cohorts=new Map();
  valid.forEach(r=>{
   const trailer=r.trailer||'';
-  if(!r.driver||!r.model||!trailer||trailer==='نامشخص'||trailer==='تعارض در منبع')return;
+  if(!r.driver||!trailer||trailer==='نامشخص'||trailer==='تعارض در منبع')return;
   const key=(r.periodKey||r.month)+'|'+trailer;
   if(!cohorts.has(key))cohorts.set(key,[]);
   cohorts.get(key).push(r);
@@ -187,7 +187,7 @@ function renderDashboardFromAnalysis(analysis,sourceName){
   const mid=Math.floor(vals.length/2),median=vals.length%2?vals[mid]:(vals[mid-1]+vals[mid])/2;
   if(!median)return;
   rows.forEach(r=>{
-   const dk=(r.driver||'نامشخص')+' × '+(r.vehicle||'بدون پلاک');
+   const dk=(r.driver||'نامشخص')+' × '+(r.vehicle||'بدون پلاک')+' × '+trailer;
    if(!driverScores.has(dk))driverScores.set(dk,{name:dk,driver:r.driver,vehicle:r.vehicle,model:r.model,trailer:r.trailer,ratios:[],months:new Set(),peerMonths:new Set()});
    const x=driverScores.get(dk);x.ratios.push(Number(r.incomeValue||0)/median*100);x.months.add(r.periodKey||r.month);x.peerMonths.add(r.periodKey||r.month);
   });
