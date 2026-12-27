@@ -19,7 +19,24 @@ main{padding:26px;max-width:1600px;width:100%;margin:auto}.page-head{display:fle
 .vehicle-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}.vehicle-card{overflow:hidden;background:linear-gradient(145deg,#3b3c41,#292a2e);border:1px solid var(--line);border-radius:14px}.vehicle-art{height:220px;display:grid;place-items:center;padding:12px;background:radial-gradient(ellipse at 50% 70%,#55575d 0,transparent 58%),linear-gradient(180deg,#33353a,#252629)}.vehicle-art img{width:100%;height:100%;object-fit:contain}.vehicle-info{padding:14px 16px;border-top:1px solid var(--line)}.vehicle-info h4{margin:0 0 5px;font-size:15px}.vehicle-info p{margin:0;color:var(--muted);font-size:11px;line-height:1.9}.vehicle-tag{display:inline-block;margin-top:9px;padding:4px 9px;border-radius:20px;background:#51451f;color:#f6d34f;font-size:10px}.view{display:none}.view.active{display:block}.placeholder{padding:45px;text-align:center;color:var(--muted)}.notice{margin:15px 0;padding:10px 13px;border:1px solid #8a7022;background:#4b411e;color:#ffe078;border-radius:8px;font-size:11px}
 @media(max-width:900px){.layout{grid-template-columns:1fr}aside{border-left:0;border-bottom:1px solid var(--line);padding:8px;overflow:auto}.nav{display:flex;min-width:max-content}.nav-title{display:none}.nav button{width:auto;padding:8px 12px}.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}main{padding:16px}header{padding:0 14px}}
 @media(max-width:480px){.kpi strong{font-size:21px}.head-right .tag{display:none}.page-head{align-items:flex-start;gap:10px}.page-head h1{font-size:18px}}
+
+.drop-zone{margin-top:15px;border:2px dashed #8a7022;border-radius:13px;background:#39351f55;min-height:155px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-align:center;padding:20px;transition:.2s}
+.drop-zone:hover,.drop-zone.drag{background:#51451f88;border-color:var(--amber)}
+.import-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.summary-chip,.quality-item{padding:11px;background:#292a2e;border:1px solid var(--line);border-radius:8px;font-size:11px}
+.summary-chip b{display:block;font-size:17px;color:var(--amber);margin-top:4px}
+.sheet-tabs{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+.sheet-tabs button,.secondary-btn{background:#44454a;color:var(--text);border:1px solid var(--line);padding:8px 12px;border-radius:7px;font:inherit;font-size:11px;cursor:pointer}
+.sheet-tabs button.active{border-color:var(--amber);color:var(--amber)}
+.quality-report{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:13px}
+.quality-item b{display:block;color:var(--amber);font-size:17px;margin-top:4px}
+.import-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
+.import-actions button:disabled{opacity:.4;cursor:not-allowed}
+.history-row{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:right;padding:12px 4px;border-bottom:1px solid var(--line);font-size:11px}
+.history-row:last-child{border-bottom:0}
+@media(max-width:600px){.import-summary,.quality-report{grid-template-columns:1fr 1fr}.history-row{align-items:flex-start;flex-direction:column}}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>
 </head>
 <body>
 <header><div class="brand"><div class="logo">O</div><div><b>ORBITA FLEET</b><small>سامانه هوشمند پایش و مدیریت ناوگان</small></div></div><div class="head-right"><span class="tag">نسخه 1.0 · محیط اولیه</span><span class="muted">پنل مدیریت عملیات</span></div></header>
@@ -37,10 +54,78 @@ main{padding:26px;max-width:1600px;width:100%;margin:auto}.page-head{display:fle
 <section id="stops" class="view"><div class="page-head"><div><h1>مدیریت توقفات</h1><p>مدت، علت و اثر توقف بر عملکرد ناوگان</p></div></div><div class="panel placeholder">برای محاسبه دقیق مدت توقف، تاریخ شروع و پایان هر توقف لازم است.</div></section>
 <section id="maintenance" class="view"><div class="page-head"><div><h1>تعمیرات و نگهداری</h1><p>سوابق تعمیراتی و هزینه‌های مرتبط</p></div></div><div class="panel placeholder">سوابق و هزینه تعمیرات در صورت وجود داده، به تفکیک خودرو ثبت خواهد شد.</div></section>
 <section id="allocation" class="view"><div class="page-head"><div><h1>تحلیل تخصیص رانندگان</h1><p>ارزیابی سناریوهای جابه‌جایی بر پایه داده</p></div></div><div class="panel placeholder">پیشنهادها پس از تحلیل هم‌زمان عملکرد راننده، وضعیت خودرو و نوع مأموریت ارائه می‌شود؛ خروجی سامانه حکم قطعی نخواهد بود.</div></section>
-<section id="imports" class="view"><div class="page-head"><div><h1>مرکز ورود اطلاعات و گزارش‌ها</h1><p>ورود اکسل، ثبت دستی و کنترل کیفیت داده</p></div></div><div class="panel"><h3>بارگذاری فایل اکسل</h3><p class="muted">این بخش در مرحله بعد به پردازش واقعی فایل، پیش‌نمایش، شناسایی رکوردهای تکراری و تأیید ثبت متصل می‌شود.</p><div class="placeholder">اتصال پردازشگر اکسل در مرحله بعدی توسعه انجام می‌شود.</div></div></section>
+<section id="imports" class="view"><div class="page-head"><div><h1>مرکز ورود اطلاعات و گزارش‌ها</h1><p>ورود اکسل، ثبت دستی و کنترل کیفیت داده</p></div></div><div class="panel import-panel">
+<h3>بارگذاری فایل اکسل ناوگان</h3>
+<p class="muted">فایل‌های Excel را انتخاب کن. ابتدا شیت‌ها و ردیف‌ها بررسی می‌شوند؛ هیچ اطلاعاتی تا زمان تأیید تو ثبت نخواهد شد.</p>
+<div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="انتخاب فایل اکسل">
+<div style="font-size:34px;color:var(--amber)">⇧</div><b>فایل اکسل را اینجا رها کن</b><span class="muted">یا برای انتخاب فایل کلیک کن · XLSX، XLS، CSV</span>
+<input id="excelFile" type="file" accept=".xlsx,.xls,.csv" hidden>
+</div>
+<div id="importStatus" class="notice" style="display:none"></div>
+<div id="fileSummary" class="import-summary" style="display:none"></div>
+<div id="sheetTabs" class="sheet-tabs"></div>
+<div id="previewWrap" style="display:none;overflow:auto;margin-top:12px"><table id="previewTable"></table></div>
+<div id="qualityReport" class="quality-report"></div>
+<div class="import-actions"><button id="confirmImport" class="btn" disabled>تأیید و ثبت اطلاعات</button><button id="clearSelection" class="secondary-btn" type="button">لغو فایل انتخابی</button></div>
+</div>
+<div class="panel" style="margin-top:14px"><div class="table-head"><h3>تاریخچه بارگذاری‌ها</h3><span class="muted">سوابق ذخیره‌شده در همین مرورگر</span></div><div id="importHistory" class="placeholder">هنوز فایلی ثبت نشده است.</div></div></section>
 </main></div>
 <script>
 function showView(id){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===id));window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+
+const fileInput=document.getElementById('excelFile'),dropZone=document.getElementById('dropZone');
+let workbookData=null,activeSheet=0;
+const dbOpen=indexedDB.open('orbitaFleetData',1);
+dbOpen.onupgradeneeded=()=>{const db=dbOpen.result;if(!db.objectStoreNames.contains('imports'))db.createObjectStore('imports',{keyPath:'id',autoIncrement:true})};
+function setStatus(msg,show=true){const el=document.getElementById('importStatus');el.textContent=msg;el.style.display=show?'block':'none'}
+dropZone.addEventListener('click',()=>fileInput.click());
+dropZone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileInput.click()}});
+['dragenter','dragover'].forEach(ev=>dropZone.addEventListener(ev,e=>{e.preventDefault();dropZone.classList.add('drag')}));
+['dragleave','drop'].forEach(ev=>dropZone.addEventListener(ev,e=>{e.preventDefault();dropZone.classList.remove('drag')}));
+dropZone.addEventListener('drop',e=>{const file=e.dataTransfer.files[0];if(file)loadExcel(file)});
+fileInput.addEventListener('change',e=>{if(e.target.files[0])loadExcel(e.target.files[0])});
+function loadExcel(file){
+ const ext=file.name.split('.').pop().toLowerCase();
+ if(!['xlsx','xls','csv'].includes(ext)){setStatus('فرمت فایل پشتیبانی نمی‌شود. فایل XLSX، XLS یا CSV انتخاب کن.');return}
+ if(file.size>30*1024*1024){setStatus('حجم فایل بیشتر از ۳۰ مگابایت است. لطفاً فایل را کوچک‌تر یا به چند فایل تقسیم کن.');return}
+ if(typeof XLSX==='undefined'){setStatus('پردازشگر اکسل بارگذاری نشد. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کن.');return}
+ const reader=new FileReader();
+ reader.onload=e=>{
+  try{
+   const data=new Uint8Array(e.target.result);
+   const wb=XLSX.read(data,{type:'array',cellDates:true});
+   workbookData={name:file.name,size:file.size,sheets:wb.SheetNames.map(name=>({name,rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:false}).filter(r=>r.some(v=>String(v??'').trim()!==''))}))};
+   activeSheet=0;renderWorkbook();setStatus('فایل با موفقیت خوانده شد. پیش‌نمایش و کنترل اولیه را بررسی کن؛ هنوز چیزی ثبت نشده است.');
+   document.getElementById('confirmImport').disabled=false;
+  }catch(err){workbookData=null;setStatus('خواندن فایل ممکن نشد. لطفاً فایل سالم و غیررمزگذاری‌شده انتخاب کن. '+err.message)}
+ };
+ reader.onerror=()=>setStatus('خطا در خواندن فایل از دستگاه.');reader.readAsArrayBuffer(file);
+}
+function renderWorkbook(){
+ const all=workbookData.sheets,rows=all.reduce((n,s)=>n+Math.max(0,s.rows.length-1),0);
+ document.getElementById('fileSummary').style.display='grid';
+ document.getElementById('fileSummary').innerHTML='<div class="summary-chip">نام فایل<b>'+escapeHtml(workbookData.name)+'</b></div><div class="summary-chip">تعداد شیت‌ها<b>'+all.length+'</b></div><div class="summary-chip">ردیف‌های داده<b>'+rows.toLocaleString('fa-IR')+'</b></div>';
+ document.getElementById('sheetTabs').innerHTML=all.map((x,i)=>'<button class="'+(i===activeSheet?'active':'')+'" data-sheet="'+i+'">'+escapeHtml(x.name)+' ('+Math.max(0,x.rows.length-1)+')</button>').join('');
+ document.querySelectorAll('[data-sheet]').forEach(b=>b.addEventListener('click',()=>{activeSheet=Number(b.dataset.sheet);renderWorkbook()}));
+ const sh=all[activeSheet],head=sh.rows[0]||[],body=sh.rows.slice(1),seen=new Set();let dup=0,blank=0;
+ body.forEach(r=>{if(!r.some(v=>String(v??'').trim()))blank++;const k=JSON.stringify(r);if(seen.has(k))dup++;seen.add(k)});
+ document.getElementById('qualityReport').innerHTML='<div class="quality-item">ردیف‌های داده<b>'+body.length.toLocaleString('fa-IR')+'</b></div><div class="quality-item">ردیف کاملاً خالی<b>'+blank.toLocaleString('fa-IR')+'</b></div><div class="quality-item">ردیف تکراری عیناً مشابه<b>'+dup.toLocaleString('fa-IR')+'</b></div>';
+ const shown=[head,...body.slice(0,12)];
+ document.getElementById('previewTable').innerHTML='<thead><tr>'+head.map(v=>'<th>'+escapeHtml(v)+'</th>').join('')+'</tr></thead><tbody>'+body.slice(0,12).map(r=>'<tr>'+head.map((_,i)=>'<td>'+escapeHtml(r[i]??'')+'</td>').join('')+'</tr>').join('')+'</tbody>';
+ document.getElementById('previewWrap').style.display='block';
+}
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.getElementById('confirmImport').addEventListener('click',()=>{
+ if(!workbookData)return;
+ const req=indexedDB.open('orbitaFleetData',1);
+ req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readwrite');tx.objectStore('imports').add({name:workbookData.name,size:workbookData.size,createdAt:new Date().toISOString(),sheets:workbookData.sheets});tx.oncomplete=()=>{setStatus('فایل در آرشیو محلی این مرورگر ثبت شد. داده‌ها هنوز نیازمند تطبیق ستون‌ها و تأیید ساختار برای ورود به شاخص‌های مدیریتی هستند.');workbookData=null;fileInput.value='';document.getElementById('confirmImport').disabled=true;document.getElementById('fileSummary').style.display='none';document.getElementById('sheetTabs').innerHTML='';document.getElementById('previewWrap').style.display='none';document.getElementById('qualityReport').innerHTML='';loadHistory()};tx.onerror=()=>setStatus('ذخیره‌سازی انجام نشد: '+tx.error)};
+ req.onerror=()=>setStatus('پایگاه داده محلی باز نشد.');
+});
+document.getElementById('clearSelection').addEventListener('click',()=>{workbookData=null;fileInput.value='';document.getElementById('confirmImport').disabled=true;document.getElementById('fileSummary').style.display='none';document.getElementById('sheetTabs').innerHTML='';document.getElementById('previewWrap').style.display='none';document.getElementById('qualityReport').innerHTML='';setStatus('فایل انتخابی لغو شد.',false)});
+function loadHistory(){
+ const req=indexedDB.open('orbitaFleetData',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').getAll();get.onsuccess=()=>{const items=get.result||[],el=document.getElementById('importHistory');if(!items.length){el.className='placeholder';el.textContent='هنوز فایلی ثبت نشده است.';return}el.className='';el.innerHTML=items.sort((a,b)=>b.id-a.id).map(x=>'<div class="history-row"><span><b>'+escapeHtml(x.name)+'</b><br><span class="muted">'+new Date(x.createdAt).toLocaleString('fa-IR')+' · '+x.sheets.length+' شیت</span></span><span class="muted">ثبت محلی · '+(x.size/1024/1024).toFixed(2)+' MB</span></div>').join('')}}
+}
+loadHistory();
 </script>
 </body></html>
