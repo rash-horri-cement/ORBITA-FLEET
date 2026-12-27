@@ -148,11 +148,51 @@ document.getElementById('confirmImport').addEventListener('click',()=>{
  req.onerror=()=>setStatus('پایگاه داده محلی باز نشد.');
 });
 document.getElementById('clearSelection').addEventListener('click',()=>{workbookData=null;fileInput.value='';document.getElementById('confirmImport').disabled=true;document.getElementById('fileSummary').style.display='none';document.getElementById('sheetTabs').innerHTML='';document.getElementById('previewWrap').style.display='none';document.getElementById('qualityReport').innerHTML='';setStatus('فایل انتخابی لغو شد.',false)});
-function loadHistory(){
- const req=indexedDB.open('orbitaFleetData',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').getAll();get.onsuccess=()=>{const items=get.result||[],el=document.getElementById('importHistory');if(!items.length){el.className='placeholder';el.textContent='هنوز فایلی ثبت نشده است.';return}el.className='';el.innerHTML=items.sort((a,b)=>b.id-a.id).map(x=>'<div class="history-row"><span><b>'+escapeHtml(x.name)+'</b><br><span class="muted">'+new Date(x.createdAt).toLocaleString('fa-IR')+' · '+x.sheets.length+' شیت</span></span><span><span class="muted">ثبت محلی · '+(x.size/1024/1024).toFixed(2)+' MB</span><br><button class="secondary-btn" type="button" data-inspect="'+x.id+'" style="margin-top:7px">بررسی شیت‌ها و ستون‌ها</button> <button class="secondary-btn" type="button" data-audit="'+x.id+'" style="margin-top:7px">تحلیل کامل اکسل و تطبیق بلوک‌ها</button></span></div>').join('')}}
+function renderDashboardFromAnalysis(analysis,sourceName){
+ if(!analysis)return;
+ const fmt=n=>Number(n||0).toLocaleString('fa-IR');
+ const vehicles=Array.isArray(analysis.vehicleRows)?analysis.vehicleRows:[];
+ const drivers=Array.isArray(analysis.driverRows)?analysis.driverRows:[];
+ const months=Array.isArray(analysis.monthly)?analysis.monthly:[];
+ const multi=(analysis.sheetReports||[]).filter(x=>(x.blocks||[]).length>1).length;
+ const caution=multi>0||Number(analysis.duplicateRows||0)>0;
+ const cards=document.querySelectorAll('#dashboard .kpis .kpi');
+ cards.forEach(card=>{
+  const label=card.querySelector('label')?.textContent||'';
+  const value=card.querySelector('strong'),small=card.querySelector('small');
+  if(!value)return;
+  if(label.includes('تعداد خودرو')){
+   value.textContent=fmt(vehicles.length);if(small)small.textContent='خودروهای دارای درآمد ثبت‌شده';
+  }else if(label.includes('درآمد')){
+   value.textContent=fmt(analysis.totalIncome);if(small)small.textContent=caution?'جمع اولیه؛ نیازمند تأیید بلوک‌های تکراری':'جمع استخراج‌شده از شیت‌های ماهانه';
+   if(caution)card.querySelector('label').textContent='جمع اولیه درآمد استخراج‌شده';
+  }else if(label.includes('روزهای توقف')){
+   value.textContent='داده موجود نیست';if(small)small.textContent='فایل توقفات هنوز ثبت نشده است';
+  }else if(label.includes('آماده‌به‌کاری')){
+   value.textContent='داده موجود نیست';if(small)small.textContent='نیازمند سوابق وضعیت و توقف';
+  }
+ });
+ const chart=document.querySelector('#dashboard .grid .panel .placeholder');
+ if(chart){
+  if(months.length){
+   const max=Math.max(1,...months.map(x=>Number(x.income)||0));
+   chart.className='dashboard-month-chart';
+   chart.innerHTML='<div class="bars">'+months.map(x=>{const v=Number(x.income)||0;const h=Math.max(4,Math.round(v/max*100));return '<div class="bar" style="height:'+h+'%" data-v="'+fmt(v)+'" title="'+escapeHtml(x.month)+' · '+fmt(v)+'"></div>'}).join('')+'</div><div class="bar-labels">'+months.map(x=>'<span>'+escapeHtml(x.month)+'</span>').join('')+'</div><p class="muted" style="margin-top:12px">مبالغ مطابق واحد فایل اصلی است؛ درآمد فعلاً اولیه است و ممکن است بلوک‌های دوطرفه نیازمند تطبیق باشند.</p>';
+  }else{chart.textContent='در شیت‌های تحلیل‌شده داده ماهانه قابل‌شناسایی پیدا نشد.'}
+ }
+ const live=document.getElementById('fleetLiveAnalysis');
+ if(live){
+  live.innerHTML='<div class="analysis-grid"><div class="kpi"><label>خودروهای دارای درآمد ثبت‌شده</label><strong>'+fmt(vehicles.length)+'</strong><small>شناسه یکتای استخراج‌شده</small></div><div class="kpi"><label>رانندگان دارای درآمد ثبت‌شده</label><strong>'+fmt(drivers.length)+'</strong><small>نام خانوادگی یکتا</small></div><div class="kpi"><label>ماه‌های دارای داده درآمد</label><strong>'+fmt(months.length)+'</strong><small>از شیت‌های ماهانه قابل‌شناسایی</small></div><div class="kpi"><label>ردیف‌های دارای کلید تکراری</label><strong>'+fmt(analysis.duplicateRows||0)+'</strong><small>برای بازبینی؛ حذف نشده‌اند</small></div></div><div class="notice">'+(caution?'هشدار کنترل کیفیت: '+fmt(multi)+' شیت چندبلوکی شناسایی شده است؛ جمع درآمد تا تأیید تطبیق بلوک‌ها موقت است.':'تحلیل محلی از فایل ثبت‌شده بازیابی شد.')+' منبع: '+escapeHtml(sourceName||'فایل ثبت‌شده')+'. داده توقفات و آماده‌به‌کاری هنوز موجود نیست.</div>';
+ }
+ const notice=document.getElementById('dashboardDataNotice');
+ if(notice)notice.textContent='اطلاعات تحلیلی فایل «'+(sourceName||'ثبت‌شده')+'» در این مرورگر بازیابی شده است. خودرو و درآمد از فایل استخراج شده‌اند؛ توقفات و آماده‌به‌کاری تا ورود داده معتبر نمایش داده نمی‌شوند.';
 }
 
-async function auditFullWorkbook(item){
+function loadHistory(){
+ const req=indexedDB.open('orbitaFleetData',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('imports','readonly'),get=tx.objectStore('imports').getAll();get.onsuccess=()=>{const items=get.result||[];const latest=items.filter(x=>x.analysis).sort((a,b)=>b.id-a.id)[0];if(latest)renderDashboardFromAnalysis(latest.analysis,latest.name);const el=document.getElementById('importHistory');if(!items.length){el.className='placeholder';el.textContent='هنوز فایلی ثبت نشده است.';return}el.className='';el.innerHTML=items.sort((a,b)=>b.id-a.id).map(x=>'<div class="history-row"><span><b>'+escapeHtml(x.name)+'</b><br><span class="muted">'+new Date(x.createdAt).toLocaleString('fa-IR')+' · '+x.sheets.length+' شیت</span></span><span><span class="muted">ثبت محلی · '+(x.size/1024/1024).toFixed(2)+' MB</span><br><button class="secondary-btn" type="button" data-inspect="'+x.id+'" style="margin-top:7px">بررسی شیت‌ها و ستون‌ها</button> <button class="secondary-btn" type="button" data-audit="'+x.id+'" style="margin-top:7px">تحلیل کامل اکسل و تطبیق بلوک‌ها</button></span></div>').join('')}}
+}
+
+async function auditStructureBlocks(item){
  const panel=document.getElementById('savedStructure');panel.style.display='block';
  document.getElementById('savedStructureName').textContent=item.name;
  const body=document.getElementById('savedStructureBody');
@@ -267,6 +307,7 @@ async function auditFullWorkbook(item){
   const notice=document.getElementById('dashboardDataNotice');if(notice)notice.textContent='تحلیل محلی از فایل «'+item.name+'» انجام شده است. این داده‌ها فقط در همین مرورگر ذخیره می‌شوند و هنوز توقفات و تعمیرات در منبع موجود نیست.';
   const analysis={createdAt:new Date().toISOString(),records,monthly:monthRows,vehicleRows:vehicleRows.map(x=>({...x,months:[...x.months]})),driverRows:driverRows.map(x=>({...x,months:[...x.months]})),totalIncome,duplicateRows,sheetReports};
   item.analysis=analysis;
+  renderDashboardFromAnalysis(analysis,item.name);
   const dbReq=indexedDB.open('orbitaFleetData',1);dbReq.onsuccess=()=>{const db=dbReq.result,tx=db.transaction('imports','readwrite');tx.objectStore('imports').put(item)};
   let html='<div class="notice">استخراج و تحلیل اولیه در مرورگر انجام شد. هیچ ردیفی حذف یا ادغام نشده است.</div><div class="quality-report"><div class="quality-item">شیت‌های خوانده‌شده<b>'+sheetReports.length+'</b></div><div class="quality-item">ردیف‌های استخراج‌شده<b>'+records.length.toLocaleString('fa-IR')+'</b></div><div class="quality-item">شیت‌های چندبلوکی<b>'+sheetReports.filter(x=>x.blocks.length>1).length+'</b></div></div>';
   sheetReports.forEach(r=>{html+='<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>'+escapeHtml(r.name)+'</b><p class="muted">ردیف عنوان: '+r.header+' · '+r.blocks.map(b=>'بلوک '+b.block+': '+b.count+' رکورد، '+b.duplicates+' کلید تکراری').join(' | ')+'</p></div>'});
