@@ -48,6 +48,9 @@ main{padding:26px;max-width:1600px;width:100%;margin:auto}.page-head{display:fle
 @media(max-width:850px){.excel-insights .insight-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.excel-insights .insight-grid{grid-template-columns:1fr}}
 
 </style>
+
+.technical-upload{margin-top:12px}.technical-upload .table-head{align-items:flex-start;gap:12px}.technical-upload .table-head h3{margin:0 0 5px}.technical-upload .table-head p{margin:0}.technical-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.technical-kpis .kpi{min-width:0}.technical-kpis .kpi strong{font-size:21px}.technical-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.technical-box{background:#292a2e;border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.technical-box h4{font-size:12px;margin:0 0 12px}.technical-bars{display:grid;gap:10px}.technical-bar-row{display:grid;grid-template-columns:105px 1fr 92px;gap:8px;align-items:center;font-size:10px}.technical-track{height:9px;background:#1f2023;border-radius:20px;overflow:hidden}.technical-fill{height:100%;background:linear-gradient(90deg,#a77e16,#f2c230);border-radius:20px}.technical-table{max-height:390px;overflow:auto}.technical-table table{min-width:490px}.technical-note{font-size:11px;line-height:2;color:#ffe078;background:#4b411e;border:1px solid #8a7022;padding:11px;border-radius:9px;margin-top:12px}
+@media(max-width:850px){.technical-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.technical-grid{grid-template-columns:1fr}.technical-upload .table-head{flex-direction:column}.technical-bar-row{grid-template-columns:85px 1fr 78px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -65,7 +68,9 @@ main{padding:26px;max-width:1600px;width:100%;margin:auto}.page-head{display:fle
 <section id="drivers" class="view"><div class="page-head"><div><h1>پرونده رانندگان</h1><p>عملکرد، درآمد منتسب و سوابق همکاری</p></div></div><div class="panel"><h3>فهرست رانندگان</h3><p class="muted">تحلیل راننده با درنظرگرفتن نوع و نسل خودرو انجام می‌شود تا مقایسه منصفانه و هم‌رده باشد.</p><div class="placeholder">اطلاعات رانندگان پس از ورود فایل نمایش داده می‌شود.</div></div></section>
 <section id="income" class="view"><div class="page-head"><div><h1>تحلیل درآمد و بهره‌وری</h1><p>تحلیل روند ماهانه و مقایسه هم‌رده</p></div></div><div id="excelInsightsIncome"></div><div class="panel"><h3>تحلیل تکمیلی فایل بارگذاری‌شده در مرورگر</h3><div id="incomeLiveAnalysis" class="placeholder">برای جزئیات کامل و خروجی اکسل، فایل را از مرکز ورود اطلاعات تحلیل کن.</div></div></section>
 <section id="stops" class="view"><div class="page-head"><div><h1>مدیریت توقفات</h1><p>مدت، علت و اثر توقف بر عملکرد ناوگان</p></div></div><div class="panel placeholder">برای محاسبه دقیق مدت توقف، تاریخ شروع و پایان هر توقف لازم است.</div></section>
-<section id="maintenance" class="view"><div class="page-head"><div><h1>تعمیرات و نگهداری</h1><p>سوابق تعمیراتی و هزینه‌های مرتبط</p></div></div><div class="panel placeholder">سوابق و هزینه تعمیرات در صورت وجود داده، به تفکیک خودرو ثبت خواهد شد.</div></section>
+<section id="maintenance" class="view"><div class="page-head"><div><h1>تعمیرات و نگهداری</h1><p>تحلیل فنی هزینه، فراوانی تعمیر و تمرکز خرابی در خودروهای دارای راننده ثابت</p></div></div>
+<div class="panel technical-upload"><div class="table-head"><div><h3>کارت تحلیل فنی ناوگان</h3><p class="muted">گزارش تطبیق نهایی را بارگذاری کن؛ تحلیل در همین مرورگر انجام می‌شود و فایل به GitHub ارسال نمی‌شود.</p></div><label class="btn" for="technicalReportFile">＋ انتخاب گزارش تطبیق</label><input id="technicalReportFile" type="file" accept=".xlsx,.xls" hidden></div><div id="technicalStatus" class="notice">فایل «گزارش تطبیق خودرو و راننده ثابت از بهمن ۱۴۰۴» را انتخاب کن تا شاخص‌ها، روند ماهانه و خودروهای پرهزینه نمایش داده شوند.</div><div id="technicalAnalysisResult"></div></div>
+<div class="panel" style="margin-top:14px"><h3>تعریف شاخص‌ها و محدودیت تحلیل</h3><p class="muted" style="line-height:2">هزینه‌ها فقط برای ردیف‌هایی محاسبه می‌شوند که هم شماره خودرو و هم راننده ثبت‌شده در دستورکار با راننده ثابت تطبیق داشته‌اند. «تعداد ردیف تعمیرات» با «تعداد دستورکار یکتا» متفاوت است؛ هر دستورکار می‌تواند چند ردیف قطعه و اجرت داشته باشد. داده تعمیرات تا شهریور ۱۴۰۵ است؛ بنابراین نسبت هزینه به درآمدِ دوره کامل تا آبان ۱۴۰۵ در این کارت محاسبه نمی‌شود.</p></div></section>
 <section id="allocation" class="view"><div class="page-head"><div><h1>تحلیل تخصیص رانندگان</h1><p>ارزیابی سناریوهای جابه‌جایی بر پایه داده</p></div></div><div class="panel placeholder">پیشنهادها پس از تحلیل هم‌زمان عملکرد راننده، وضعیت خودرو و نوع مأموریت ارائه می‌شود؛ خروجی سامانه حکم قطعی نخواهد بود.</div></section>
 <section id="imports" class="view"><div class="page-head"><div><h1>مرکز ورود اطلاعات و گزارش‌ها</h1><p>ورود اکسل، ثبت دستی و کنترل کیفیت داده</p></div></div><div class="panel import-panel">
 <h3>بارگذاری فایل اکسل ناوگان</h3>
@@ -530,6 +535,52 @@ document.getElementById('importHistory').addEventListener('click',e=>{
  };
  };
 });
+
+function renderTechnicalWorkbook(file){
+ const status=document.getElementById('technicalStatus'),root=document.getElementById('technicalAnalysisResult');
+ status.textContent='در حال خواندن گزارش و محاسبه شاخص‌های فنی…';root.innerHTML='';
+ const reader=new FileReader();
+ reader.onerror=()=>{status.textContent='خواندن فایل با خطا مواجه شد.'};
+ reader.onload=e=>{try{
+  const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+  const getRows=name=>{const n=wb.SheetNames.find(x=>String(x).trim()===name);if(!n)return null;return XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false})};
+  const summary=getRows('خلاصه'),vehicleRows=getRows('خودروهای راننده ثابت'),repairRows=getRows('تعمیرات منطبق');
+  if(!summary||!vehicleRows||!repairRows)throw new Error('ساختار گزارش تطبیق شناسایی نشد. فایل نهایی تطبیق را انتخاب کن.');
+  const norm=v=>String(v??'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u200c\s]/g,'').trim();
+  const num=v=>{if(v===null||v===undefined||String(v).trim()==='')return 0;const z=String(v).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,،\s]/g,'').replace(/[^\d.-]/g,'');const n=Number(z);return Number.isFinite(n)?n:0};
+  const obj=rows=>{const h=rows[0]||[];return rows.slice(1).filter(r=>r.some(v=>String(v??'').trim()!=='')).map(r=>Object.fromEntries(h.map((k,i)=>[String(k??'').trim(),r[i]])))};
+  const summaryMap=new Map((summary.slice(1)||[]).map(r=>[String(r[0]??'').trim(),r[1]]));
+  const vehicles=obj(vehicleRows),repairs=obj(repairRows);
+  const amountKey=repairs[0]&&Object.prototype.hasOwnProperty.call(repairs[0],'مبلغ تأییدشده (ریال)')?'مبلغ تأییدشده (ریال)':'مبلغ تائيد شده';
+  const total=repairs.reduce((a,r)=>a+num(r[amountKey]),0),orders=new Set(repairs.map(r=>String(r['ش.دستورکار']??'').trim()).filter(Boolean));
+  const group=key=>{const m=new Map();repairs.forEach(r=>{const k=String(r[key]??'نامشخص').trim()||'نامشخص';const x=m.get(k)||{name:k,cost:0,count:0};x.cost+=num(r[amountKey]);x.count++;m.set(k,x)});return [...m.values()].sort((a,b)=>b.cost-a.cost)};
+  const vehicleMap=new Map();repairs.forEach(r=>{const k=String(r['شماره خودرو']??'').trim();if(!k)return;const x=vehicleMap.get(k)||{vehicle:k,cost:0,count:0,orders:new Set(),driver:String(r['نام راننده در دستورکار']??'').trim()};x.cost+=num(r[amountKey]);x.count++;if(r['ش.دستورکار']!==undefined)x.orders.add(String(r['ش.دستورکار']));vehicleMap.set(k,x)});
+  const topVehicles=[...vehicleMap.values()].sort((a,b)=>b.cost-a.cost).slice(0,10);
+  const monthlyMap=new Map();repairs.forEach(r=>{const d=String(r['تاريخ']??'');const k=d.slice(0,7)||'نامشخص';const x=monthlyMap.get(k)||{name:k,cost:0,count:0};x.cost+=num(r[amountKey]);x.count++;monthlyMap.set(k,x)});
+  const months=[...monthlyMap.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  const byPart=group('نوع فاکتور'),byUnit=group('کشنده / يدک'),byRepair=group('نوع تعميرات');
+  const fmt=n=>Math.round(n).toLocaleString('fa-IR'),bn=n=>(n/1e9).toLocaleString('fa-IR',{maximumFractionDigits:2}),pct=n=>total?((n/total)*100).toLocaleString('fa-IR',{maximumFractionDigits:1})+'٪':'—';
+  const bars=arr=>{const max=Math.max(1,...arr.map(x=>x.cost));return '<div class="technical-bars">'+arr.map(x=>'<div class="technical-bar-row"><span>'+escapeHtml(x.name)+'</span><div class="technical-track"><div class="technical-fill" style="width:'+Math.max(1,x.cost/max*100)+'%"></div></div><b>'+bn(x.cost)+' میلیارد</b></div>').join('')+'</div>'};
+  const monthBars=months.map(x=>({name:x.name,cost:x.cost}));
+  const topTable=topVehicles.map(x=>'<tr><td>'+escapeHtml(x.vehicle)+'</td><td>'+escapeHtml(x.driver)+'</td><td>'+fmt(x.orders.size)+'</td><td><b>'+bn(x.cost)+'</b></td></tr>').join('');
+  const costTractor=(byUnit.find(x=>norm(x.name)==='کشنده')||{cost:0}).cost,costTrailer=(byUnit.find(x=>norm(x.name)==='یدک')||{cost:0}).cost;
+  const partCost=(byPart.find(x=>norm(x.name)==='قطعه')||{cost:0}).cost,laborCost=(byPart.find(x=>norm(x.name)==='اجرت')||{cost:0}).cost;
+  root.innerHTML='<div class="technical-kpis">'+
+   '<div class="kpi"><label>هزینه تعمیرات منطبق</label><strong>'+bn(total)+' <small>میلیارد ریال</small></strong><small>فقط راننده ثابت و خودروی منطبق</small></div>'+
+   '<div class="kpi"><label>دستورکار یکتا</label><strong>'+fmt(orders.size)+'</strong><small>'+fmt(repairs.length)+' ردیف هزینه</small></div>'+
+   '<div class="kpi"><label>خودروهای دارای راننده ثابت</label><strong>'+fmt(vehicles.length)+'</strong><small>'+String(summaryMap.get('خودروهای کنارگذاشته‌شده به علت تغییر راننده/نبود سابقه')??'—')+' خودرو خارج از تحلیل</small></div>'+
+   '<div class="kpi"><label>میانگین هزینه هر دستورکار</label><strong>'+bn(total/Math.max(1,orders.size))+'</strong><small>میلیارد ریال</small></div></div>'+
+   '<div class="technical-grid"><div class="technical-box"><h4>محل ایجاد هزینه · کشنده در برابر یدک</h4>'+bars(byUnit)+'<p class="muted">کشنده: '+pct(costTractor)+' از هزینه · یدک: '+pct(costTrailer)+'</p></div>'+
+   '<div class="technical-box"><h4>ساختار فاکتور · قطعه و اجرت</h4>'+bars(byPart)+'<p class="muted">قطعه: '+pct(partCost)+' از هزینه · اجرت: '+pct(laborCost)+'</p></div>'+
+   '<div class="technical-box"><h4>هزینه به تفکیک نوع تعمیر</h4>'+bars(byRepair)+'</div><div class="technical-box"><h4>روند ماهانه هزینه تعمیرات · میلیارد ریال</h4>'+bars(monthBars)+'</div></div>'+
+   '<div class="technical-box" style="margin-top:12px"><h4>۱۰ خودروی دارای بیشترین هزینه تعمیرات منطبق</h4><div class="technical-table"><table><thead><tr><th>شماره خودرو</th><th>راننده ثبت‌شده</th><th>دستورکار یکتا</th><th>هزینه (میلیارد ریال)</th></tr></thead><tbody>'+topTable+'</tbody></table></div></div>'+
+   '<div class="technical-note"><b>برداشت فنی:</b> سهم هزینه کشنده و یدک، ترکیب قطعه و اجرت، و تمرکز هزینه روی خودروهای پرتکرار در بالا قابل مشاهده است. هزینه بالا به‌تنهایی به معنی عملکرد ضعیف راننده نیست؛ برای تشخیص علت باید سن خودرو، کیلومتر، نوع مأموریت، بار، مسیر و مدت توقف نیز وارد تحلیل شود. همچنین درآمد گزارش تا آبان ۱۴۰۵ است، اما تعمیرات تا شهریور ۱۴۰۵؛ بنابراین نسبت هزینه به درآمد عمداً نمایش داده نشده است.</div>';
+  status.textContent='تحلیل با موفقیت انجام شد: '+file.name+' · داده‌ها فقط در همین مرورگر پردازش شدند.';
+ }catch(err){status.textContent='تحلیل انجام نشد: '+(err.message||err);root.innerHTML=''}};
+ reader.readAsArrayBuffer(file);
+}
+document.getElementById('technicalReportFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)renderTechnicalWorkbook(f)});
+
 loadHistory();
 </script>
 </body></html>
