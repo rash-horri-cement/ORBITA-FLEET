@@ -634,7 +634,7 @@ function intParseIncome(wb){
   const header=rows[hi]||[];
   for(let start=0;start<header.length;start+=6){const hs=header.slice(start,start+6).map(intNorm);const p=hs.findIndex(x=>x.includes('شمارهخودرو'));const rev=hs.findIndex(x=>x.includes('درآمد')||x.includes('کارکرد'));if(p<0||rev<0)continue;
    const model=hs.findIndex(x=>x.includes('نوعخودرو')||x.includes('مدلخودرو'));const driver=hs.findIndex(x=>x.includes('نامخانوادگی')||x.includes('نامراننده'));const trailer=hs.findIndex(x=>x.includes('نوعیدک'));
-   for(let ri=hi+1;ri<rows.length;ri++){const row=rows[ri]||[],plate=String(row[start+p]??'').trim();if(!plate||intNorm(plate)==='شمارهخودرو')continue;const revenue=intNum(row[start+rev]);if(!revenue&&!String(row[start+rev]??'').trim())continue;out.push({plate,key:intNorm(plate),month,revenue,model:model>=0?String(row[start+model]??'').trim():'',driver:driver>=0?String(row[start+driver]??'').trim():'',trailer:trailer>=0?String(row[start+trailer]??'').trim():''})}
+   for(let ri=hi+1;ri<rows.length;ri++){const row=rows[ri]||[],plate=String(row[start+p]??'').trim();if(!plate||intNorm(plate)==='شمارهخودرو')continue;const rawRevenue=String(row[start+rev]??'').trim();if(!rawRevenue||!/[0-9۰-۹٠-٩]/.test(rawRevenue))continue;const revenue=intNum(rawRevenue);out.push({plate,key:intNorm(plate),month,revenue,model:model>=0?String(row[start+model]??'').trim():'',driver:driver>=0?String(row[start+driver]??'').trim():'',trailer:trailer>=0?String(row[start+trailer]??'').trim():''})}
   }
  });return out
 }
